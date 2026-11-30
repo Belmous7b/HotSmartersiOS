@@ -381,20 +381,25 @@ struct LiveScreen: View {
     }
 
     private var fsDrawer: some View {
-        VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    fsChip(tr("All"), fsCat == nil) { fsCat = nil }
+        // Two panes: categories (left) | channels (right). Picking a category only
+        // refills the channel pane — the video behind keeps playing untouched.
+        HStack(spacing: 0) {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    fsCatRow(tr("All"), fsCat == nil) { fsCat = nil }
                     ForEach(repo.liveCategories) { c in
-                        fsChip(c.name, fsCat == c.id) {
+                        fsCatRow(c.name, fsCat == c.id) {
                             if isLockedCategory(c.name) && !unlocked.contains(c.id) { fsPendingCat = c }
                             else { fsCat = c.id }
                         }
                     }
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
             }
+            .frame(width: 178)
+            .background(Color.darkSurface.opacity(0.7))
+
             Divider().background(Color.dividerColor)
+
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -402,9 +407,15 @@ struct LiveScreen: View {
                     }
                 }
                 .onAppear { if let id = cur?.id { DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) } } }
+                .onChange(of: fsCat) { _ in
+                    DispatchQueue.main.async {
+                        if let id = cur?.id, fsChannels.contains(where: { $0.id == id }) { proxy.scrollTo(id, anchor: .center) }
+                        else if let first = fsChannels.first?.id { proxy.scrollTo(first, anchor: .top) }
+                    }
+                }
             }
+            .frame(width: 320)
         }
-        .frame(width: 360)
         .frame(maxHeight: .infinity)
         .background(Color.darkBg.opacity(0.97))
         .overlay(Rectangle().frame(width: 1).foregroundStyle(Color.dividerColor), alignment: .trailing)
@@ -432,15 +443,16 @@ struct LiveScreen: View {
         .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
 
-    private func fsChip(_ label: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
+    private func fsCatRow(_ label: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.caption.weight(selected ? .bold : .medium))
-                .foregroundStyle(selected ? .white : Color.textSecondary).lineLimit(1)
-                .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(selected ? Color.hotRed : Color.darkSurface2.opacity(0.6))
-                .clipShape(Capsule())
+            Text(label).font(.footnote).fontWeight(selected ? .bold : .regular)
+                .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 11)
+                .background(selected ? Color.hotRed.opacity(0.18) : .clear)
         }
         .buttonStyle(.plain)
+        .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
 
     private func fsIconButton(_ system: String, action: @escaping () -> Void) -> some View {
