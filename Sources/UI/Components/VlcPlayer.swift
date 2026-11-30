@@ -2,12 +2,22 @@ import SwiftUI
 import MobileVLCKit
 
 /// VLC-backed player used for Live TV. Unlike AVPlayer, VLC decodes the MPEG-TS,
-/// HLS and exotic audio/video codecs that real IPTV live streams use — which is
-/// why the native player showed a broken-video icon for every channel.
-@MainActor
-final class VlcPlayerController: ObservableObject {
+/// HLS and exotic audio/video codecs that real IPTV live streams use.
+///
+/// Switching channels calls `load(url:)` again on this SAME instance, which swaps
+/// the media source in place — no reconnect / black screen between channels.
+final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     let mediaPlayer = VLCMediaPlayer()
     private var currentUrl = ""
+
+    /// Published playback state for the UI (buffering spinner / "unavailable" toast).
+    @Published var isError = false
+    @Published var isBuffering = false
+
+    override init() {
+        super.init()
+        mediaPlayer.delegate = self
+    }
 
     /// Point VLC at the UIView it should render into.
     func attach(to view: UIView) {
@@ -17,8 +27,9 @@ final class VlcPlayerController: ObservableObject {
     func load(url: String) {
         guard let u = URL(string: url) else { return }
         currentUrl = url
+        isError = false
+        isBuffering = true
         let media = VLCMedia(url: u)
-        // Match the Android player's User-Agent and give live streams a small buffer.
         media.addOption(":http-user-agent=\(Http.userAgent)")
         media.addOption(":network-caching=1500")
         media.addOption(":live-caching=1500")
@@ -27,13 +38,27 @@ final class VlcPlayerController: ObservableObject {
     }
 
     func reload() { if !currentUrl.isEmpty { load(url: currentUrl) } }
-
     func pause() { if mediaPlayer.isPlaying { mediaPlayer.pause() } }
     func resume() { if !mediaPlayer.isPlaying { mediaPlayer.play() } }
 
     func teardown() {
         mediaPlayer.stop()
         mediaPlayer.drawable = nil
+    }
+
+    // MARK: VLCMediaPlayerDelegate (called by VLC; hop to main for @Published)
+
+    func mediaPlayerStateChanged(_ aNotification: Notification!) {
+        let s = mediaPlayer.state
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            switch s {
+            case .error:   self.isError = true;  self.isBuffering = false
+            case .playing: self.isError = false; self.isBuffering = false
+            case .buffering, .opening, .esAdded: self.isBuffering = true
+            default: break
+            }
+        }
     }
 }
 

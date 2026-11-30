@@ -126,6 +126,16 @@ struct DashboardScreen: View {
 
             VStack(alignment: .trailing) {
                 HStack(spacing: 10) {
+                    // Show which playlist the user is connected to.
+                    if !repo.sourceLabel.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: "tv").font(.caption)
+                            Text(repo.sourceLabel).font(.caption.bold()).lineLimit(1)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Color.black.opacity(0.4), in: Capsule())
+                    }
                     Spacer()
                     headerIcon("arrow.clockwise") { Task { await refreshAll() } }
                     headerIcon("magnifyingglass", action: onSearch)

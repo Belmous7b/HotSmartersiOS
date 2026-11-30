@@ -30,7 +30,33 @@ struct LiveScreen: View {
     @State private var catchupList: [EpgProgramme]?
     @State private var catchupLoading = false
 
+    // Fullscreen channel overlay + zapping (CHANNEL_OVERLAY_SPEC)
+    @State private var fsListVisible = false
+    @State private var fsCat: String?
+    @State private var fsPendingCat: Category?
+    @State private var zapChannel: LiveChannel?
+    @State private var zapInfoVisible = false
+    @State private var zapWork: DispatchWorkItem?
+    @State private var infoHideWork: DispatchWorkItem?
+
     private var isXtream: Bool { repo.xtream != nil }
+
+    /// Channels shown in the fullscreen overlay / used for zapping. Honors the
+    /// overlay's own category filter and hides still-locked adult categories.
+    private var fsChannels: [LiveChannel] {
+        repo.live.filter { ch in
+            let g = ch.group?.nonBlank ?? UNCATEGORIZED
+            if let fsCat { return g == fsCat }
+            return !isLockedChannel(ch)   // "All" hides locked-until-PIN channels
+        }
+    }
+
+    private func isLockedChannel(_ ch: LiveChannel) -> Bool {
+        let gid = ch.group?.nonBlank ?? ""
+        guard !gid.isEmpty else { return false }
+        let catName = repo.liveCategories.first { $0.id == gid }?.name ?? gid
+        return isLockedCategory(catName) && !unlocked.contains(gid)
+    }
 
     private struct Row: Identifiable { let id: String; let name: String; let url: String; let logo: String?; let group: String?; let tvgId: String?; let archive: Bool }
 
@@ -249,16 +275,200 @@ struct LiveScreen: View {
         }
     }
 
+    // MARK: - Fullscreen player with channel overlay + zapping
+
     private var fullscreenPlayer: some View {
-        // Same running player — the video surface just moves here instantly.
         ZStack(alignment: .topLeading) {
             Color.black.ignoresSafeArea()
-            VlcPlayerView(controller: player, active: true).ignoresSafeArea()
-            Button { fullscreen = false } label: {
-                Image(systemName: "arrow.left").font(.title3).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(Color.black.opacity(0.4), in: Circle()).padding(16)
+
+            // Same running player — the video surface just moves here instantly.
+            VlcPlayerView(controller: player, active: true)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } } }
+                .gesture(
+                    DragGesture(minimumDistance: 24)
+                        .onEnded { v in
+                            if v.startLocation.x < 40 && v.translation.width > 60 {
+                                withAnimation(.easeOut(duration: 0.2)) { fsListVisible = true }   // edge-swipe opens
+                            } else if !fsListVisible {
+                                if v.translation.height < -40 { zap(1) }        // swipe up → next
+                                else if v.translation.height > 40 { zap(-1) }   // swipe down → previous
+                            }
+                        }
+                )
+
+            if zapInfoVisible, let z = zapChannel ?? cur { fsInfoBar(z) }
+
+            if player.isError { fsToast(tr("Channel unavailable")) }
+
+            if fsListVisible {
+                fsDrawer.transition(.move(edge: .leading))
+            }
+
+            fsTopBar   // on top so back / list stay tappable over the drawer
+        }
+        .appDialog(item: $fsPendingCat) { cat in
+            PinDialog(onDismiss: { fsPendingCat = nil },
+                      onSuccess: { unlocked.insert(cat.id); fsCat = cat.id; fsPendingCat = nil })
+        }
+    }
+
+    private var fsTopBar: some View {
+        HStack(spacing: 12) {
+            fsIconButton("arrow.left") {
+                if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } }
+                else { fullscreen = false }
+            }
+            fsIconButton("list.bullet") { withAnimation(.easeOut(duration: 0.2)) { fsListVisible.toggle() } }
+            Spacer()
+            if let c = cur {
+                Text(c.name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.black.opacity(0.4), in: Capsule())
             }
         }
+        .padding(16)
+    }
+
+    private func fsInfoBar(_ ch: LiveChannel) -> some View {
+        let number = (fsChannels.firstIndex { $0.id == ch.id }).map { $0 + 1 }
+        let now = (ch.id == cur?.id) ? epg.first(where: { $0.nowPlaying }) : nil
+        return VStack {
+            Spacer()
+            HStack(spacing: 12) {
+                if let number {
+                    Text("\(number)").font(.title3.bold()).foregroundStyle(Color.hotRed)
+                        .frame(minWidth: 40)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ch.name).font(.headline).foregroundStyle(.white).lineLimit(1)
+                    if let now { Text("\(tr("Now")): \(now.title)").font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1) }
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .frame(maxWidth: 520, alignment: .leading)
+            .glass(cornerRadius: 16, alpha: 0.75)
+            .padding(.bottom, 28)
+        }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+    }
+
+    private func fsToast(_ text: String) -> some View {
+        VStack {
+            Spacer()
+            Text(text).font(.subheadline.bold()).foregroundStyle(.white)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Color.black.opacity(0.75), in: Capsule())
+                .padding(.bottom, 90)
+        }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+    }
+
+    private var fsDrawer: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    fsChip(tr("All"), fsCat == nil) { fsCat = nil }
+                    ForEach(repo.liveCategories) { c in
+                        fsChip(c.name, fsCat == c.id) {
+                            if isLockedCategory(c.name) && !unlocked.contains(c.id) { fsPendingCat = c }
+                            else { fsCat = c.id }
+                        }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+            }
+            Divider().background(Color.dividerColor)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(fsChannels) { ch in fsChannelRow(ch).id(ch.id) }
+                    }
+                }
+                .onAppear { if let id = cur?.id { DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) } } }
+            }
+        }
+        .frame(width: 360)
+        .frame(maxHeight: .infinity)
+        .background(Color.darkBg.opacity(0.97))
+        .overlay(Rectangle().frame(width: 1).foregroundStyle(Color.dividerColor), alignment: .trailing)
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private func fsChannelRow(_ ch: LiveChannel) -> some View {
+        let selected = cur?.id == ch.id
+        return Button { playChannel(ch, flash: false) } label: {
+            HStack(spacing: 10) {
+                RemoteImage(url: ch.logo, contentMode: .fit)
+                    .frame(width: 42, height: 30)
+                Text(ch.name).font(.footnote).fontWeight(selected ? .bold : .regular)
+                    .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if ch.archive {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color.hotRed).padding(4).background(Color.hotRed.opacity(0.15), in: Circle())
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(selected ? Color.hotRed.opacity(0.18) : .clear)
+        }
+        .buttonStyle(.plain)
+        .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
+    }
+
+    private func fsChip(_ label: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.caption.weight(selected ? .bold : .medium))
+                .foregroundStyle(selected ? .white : Color.textSecondary).lineLimit(1)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(selected ? Color.hotRed : Color.darkSurface2.opacity(0.6))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func fsIconButton(_ system: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: system).font(.title3).foregroundStyle(.white)
+                .frame(width: 44, height: 44).background(Color.black.opacity(0.4), in: Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Switch to a channel in place (swaps the stream on the running player).
+    private func playChannel(_ ch: LiveChannel, flash: Bool) {
+        cur = ch   // onChange(cur) → player.load(url:) swaps the source in place + reloads EPG
+        HistoryStore.record(HistoryItem(kind: .live, streamId: ch.id, name: ch.name, poster: ch.logo, url: ch.url, group: ch.group))
+        if flash { zapChannel = ch; showInfoBar() }
+    }
+
+    /// Zap to previous (-1) / next (+1) within the overlay's current list, wrapping,
+    /// debounced so rapid zapping only actually loads the channel you land on.
+    private func zap(_ delta: Int) {
+        let list = fsChannels
+        guard !list.isEmpty else { return }
+        let ref = zapChannel ?? cur
+        let idx = ref.flatMap { r in list.firstIndex { $0.id == r.id } } ?? -1
+        let n = (((idx < 0 ? 0 : idx + delta) % list.count) + list.count) % list.count
+        let next = list[n]
+        zapChannel = next
+        showInfoBar()
+        zapWork?.cancel()
+        let work = DispatchWorkItem { playChannel(next, flash: false) }
+        zapWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func showInfoBar() {
+        withAnimation(.easeIn(duration: 0.15)) { zapInfoVisible = true }
+        infoHideWork?.cancel()
+        let w = DispatchWorkItem { withAnimation(.easeOut(duration: 0.3)) { zapInfoVisible = false } }
+        infoHideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5, execute: w)
     }
 
     // MARK: rows & chips
@@ -324,7 +534,12 @@ struct LiveScreen: View {
         folders = FavoritesStore.folders()
         favLive = FavoritesStore.items().filter { $0.kind == .live }
         if mode == .folders && selectedFolder == nil { selectedFolder = folders.first?.id }
-        if cur == nil, let first = repo.live.first { selectRow(Row(id: first.id, name: first.name, url: first.url, logo: first.logo, group: first.group, tvgId: first.tvgId, archive: first.archive)) }
+        if cur == nil {
+            // Resume the last-watched live channel for this playlist, else the first.
+            let lastLive = HistoryStore.recent().first { $0.kind == .live }
+            let start = lastLive.flatMap { l in repo.live.first { $0.id == l.streamId } } ?? repo.live.first
+            if let s = start { selectRow(Row(id: s.id, name: s.name, url: s.url, logo: s.logo, group: s.group, tvgId: s.tvgId, archive: s.archive)) }
+        }
         Task {
             if !isXtream, let url = repo.epgUrl, !Epg.shared.isLoadedFor(url) {
                 await Epg.shared.load(url)
