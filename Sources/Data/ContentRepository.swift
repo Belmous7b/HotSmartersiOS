@@ -19,6 +19,12 @@ final class ContentRepository: ObservableObject {
 
     @Published var sourceLabel = ""
 
+    /// True when the matching section is showing built-in demo content because the
+    /// real line came back empty (Part 2). Drives the amber "sample content" note.
+    @Published var demoLive = false
+    @Published var demoMovies = false
+    @Published var demoSeries = false
+
     struct LoadProgress {
         var stage = ""
         var live = 0
@@ -98,12 +104,17 @@ final class ContentRepository: ObservableObject {
                 let parsed = M3uParser.parse(body)
                 loadFromM3u(parsed, label: playlist.name)
                 epgUrl = playlist.epgUrl.nonBlank ?? parsed.tvgUrl
-                ok = !(live.isEmpty && movies.isEmpty && series.isEmpty)
+                // Reachable = connected. An empty-but-reachable line falls back to
+                // demo content below rather than failing outright.
+                ok = true
             }
         case .website:
             ok = false
         }
-        if ok { saveSnapshot(playlist) }
+        // Cache the REAL (possibly empty) data first, THEN fill empty sections
+        // with demo content for display only — so the cache never holds demo and
+        // the demo self-heals away the moment the provider adds real content.
+        if ok { saveSnapshot(playlist); applyDemoFallbackIfEmpty() }
         return ok
     }
 
@@ -122,6 +133,7 @@ final class ContentRepository: ObservableObject {
             setCategories([], [], [])
             epgUrl = nil
             xtream = nil
+            resetDemoFlags()
             Epg.shared.clear()
         }
     }
@@ -133,8 +145,11 @@ final class ContentRepository: ObservableObject {
         current = nil
         sourceLabel = ""
         epgUrl = nil
+        resetDemoFlags()
         Epg.shared.clear()
     }
+
+    private func resetDemoFlags() { demoLive = false; demoMovies = false; demoSeries = false }
 
     // MARK: - internals
 
@@ -144,6 +159,32 @@ final class ContentRepository: ObservableObject {
         sourceLabel = snap.sourceLabel.isEmpty ? playlist.name : snap.sourceLabel
         epgUrl = snap.epgUrl
         xtream = snap.isXtream ? buildXtreamClient(playlist) : nil
+        applyDemoFallbackIfEmpty()
+    }
+
+    /// If the connected line came back empty, fill it with built-in demo content so
+    /// the app is never a dead end (Part 2). Touches only the published arrays —
+    /// NEVER the on-disk cache — so the real (empty) data stays cached and the demo
+    /// disappears the moment the provider adds real content.
+    private func applyDemoFallbackIfEmpty() {
+        if live.isEmpty {
+            // No live at all → treat the whole line as a demo line (all sections).
+            live = DemoContent.live
+            liveCategories = DemoContent.liveCategories
+            movies = DemoContent.movies
+            movieCategories = DemoContent.movieCategories
+            series = DemoContent.series
+            seriesCategories = DemoContent.seriesCategories
+            demoLive = true; demoMovies = true; demoSeries = true
+            return
+        }
+        demoLive = false
+        if movies.isEmpty {
+            movies = DemoContent.movies; movieCategories = DemoContent.movieCategories; demoMovies = true
+        } else { demoMovies = false }
+        if series.isEmpty {
+            series = DemoContent.series; seriesCategories = DemoContent.seriesCategories; demoSeries = true
+        } else { demoSeries = false }
     }
 
     private func saveSnapshot(_ playlist: Playlist) {
@@ -194,7 +235,13 @@ final class ContentRepository: ObservableObject {
         let seriesCats = await client.getSeriesCategories()
 
         loadProgress.stage = "live"
-        let liveList = await client.getLive()
+        var liveList = await client.getLive()
+        // Some panels serve a working M3U but return empty get_live_streams JSON —
+        // fall back to the real M3U before giving up on live.
+        if liveList.isEmpty {
+            let m3uLive = await client.getLiveViaM3u()
+            if !m3uLive.isEmpty { liveList = m3uLive }
+        }
         loadProgress = LoadProgress(stage: "movies", live: liveList.count)
         let movieList = await client.getMovies()
         loadProgress = LoadProgress(stage: "series", live: liveList.count, movies: movieList.count)

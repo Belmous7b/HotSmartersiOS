@@ -101,7 +101,37 @@ struct PlaylistsScreen: View {
         }
     }
 
-    private func playlistCard(_ p: Playlist) -> some View {
+    @ViewBuilder private func playlistCard(_ p: Playlist) -> some View {
+        if p.isDemo { demoCard(p) } else { realCard(p) }
+    }
+
+    private func demoCard(_ p: Playlist) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text(p.name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+                Text("DEMO").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Color.hotOrange, in: Capsule())
+                Spacer()
+            }
+            Text(tr("Sample playlist")).font(.caption2).foregroundStyle(Color.textSecondary)
+            Spacer()
+            Text(tr("Try the app with sample channels, movies & series."))
+                .font(.caption).foregroundStyle(Color.textSecondary).lineLimit(3)
+            Spacer()
+            HStack {
+                Spacer()
+                Button { open(p) } label: { Image(systemName: "play.fill").font(.title2).foregroundStyle(Color.hotRed) }
+            }
+        }
+        .padding(12).frame(height: 128)
+        .brandCardStyle()
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.hotOrange.opacity(0.5), lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture { open(p) }
+    }
+
+    private func realCard(_ p: Playlist) -> some View {
         let hostCount = p.hosts().count
         let expiry = ExpiryStore.get(p.id)
         return VStack(alignment: .leading, spacing: 0) {
@@ -265,7 +295,7 @@ struct PlaylistsScreen: View {
 
     // MARK: actions
 
-    private func reload() { playlists = Prefs.playlists() }
+    private func reload() { playlists = Prefs.displayPlaylists() }
 
     private func syncFromPanel() async {
         let had = !Prefs.playlists().isEmpty

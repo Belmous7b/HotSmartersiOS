@@ -21,6 +21,9 @@ struct Playlist: Identifiable, Codable, Hashable {
     /// The playlist is locked (set on the website) — view-only in the app.
     var isLocked: Bool { !pin.isEmpty }
 
+    /// The computed built-in Demo playlist (never saved, never synced).
+    var isDemo: Bool { id == DemoContent.demoPlaylistId }
+
     /// Primary host + any backup DNS, de-duplicated.
     func hosts() -> [String] {
         let primary: String

@@ -53,6 +53,15 @@ final class XtreamClient {
         }
     }
 
+    /// Fallback for panels that serve a working M3U but return an empty
+    /// `get_live_streams` JSON: download & parse the real `get.php` M3U and keep
+    /// its live channels.
+    func getLiveViaM3u() async -> [LiveChannel] {
+        let url = "\(host)/get.php?username=\(username.urlEncoded)&password=\(password.urlEncoded)&type=m3u_plus&output=ts"
+        guard let body = await Http.getString(url) else { return [] }
+        return M3uParser.parse(body).live
+    }
+
     func getMovies() async -> [VodItem] {
         guard let body = await Http.getString("\(api)&action=get_vod_streams") else { return [] }
         return parseArray(body) { o in

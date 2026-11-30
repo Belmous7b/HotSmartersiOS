@@ -40,7 +40,7 @@ struct RootNavigationView: View {
                 onAdd: { router.push(.addPlaylist(id: "", lock: "")) },
                 onOpen: { router.push(Prefs.startScreen() == "Live" ? .home(tab: 0) : .dashboard) },
                 onEdit: { p in router.push(.addPlaylist(id: p.id, lock: "")) },
-                onEmpty: { router.reset(to: .welcome) },
+                onEmpty: { router.reset(to: .playlists) },
                 onSettings: { router.push(.settings) }
             )
             .toolbar(.hidden, for: .navigationBar)

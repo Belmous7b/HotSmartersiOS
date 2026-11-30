@@ -16,6 +16,16 @@ enum Prefs {
         return (try? JSONDecoder().decode([Playlist].self, from: data)) ?? []
     }
 
+    /// Playlists for DISPLAY only: the saved ones, or the built-in **Demo** when
+    /// the user has none. The Demo is computed — never written to disk and never
+    /// pushed to the panel — so adding any real playlist hides it automatically
+    /// and removing them all brings it back. Use `playlists()` (not this) for any
+    /// write/sync path so the Demo is never persisted.
+    static func displayPlaylists() -> [Playlist] {
+        let real = playlists()
+        return real.isEmpty ? [DemoContent.playlist] : real
+    }
+
     private static func savePlaylists(_ list: [Playlist]) {
         if let data = try? JSONEncoder().encode(list) { d.set(data, forKey: kPlaylists) }
     }

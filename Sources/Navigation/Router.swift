@@ -28,7 +28,9 @@ final class Router: ObservableObject {
     @Published var path: [Route] = []
 
     init() {
-        root = Prefs.playlists().isEmpty ? .welcome : .playlists
+        // The launcher is ALWAYS the first screen (never an empty welcome page).
+        // With no saved playlists it shows the built-in Demo.
+        root = .playlists
     }
 
     func push(_ route: Route) { path.append(route) }

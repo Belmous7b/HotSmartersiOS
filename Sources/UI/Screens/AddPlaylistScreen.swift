@@ -118,18 +118,27 @@ struct AddPlaylistScreen: View {
     private var tabContent: some View {
         switch tab {
         case 0:
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Upload your playlist from our website, then come back and tap \"Load my playlist\".")
                     .font(.subheadline).foregroundStyle(Color.textSecondary)
-                if !website.isEmpty { copyField("Website", website) }
-                copyField("MAC address", DeviceId.get())
-                copyField("Device key", DeviceId.key())
-                if !website.isEmpty {
-                    VStack(spacing: 8) {
-                        QrCode(data: qrUrl, size: 160)
-                        Text("Scan to open & manage on the website").font(.caption).foregroundStyle(Color.textSecondary)
+                // Two columns: the copy fields on the left, the QR in the space to
+                // their right (instead of stacked below).
+                HStack(alignment: .center, spacing: 20) {
+                    VStack(spacing: 10) {
+                        if !website.isEmpty { copyField("Website", website) }
+                        copyField("MAC address", DeviceId.get())
+                        copyField("Device key", DeviceId.key())
                     }
                     .frame(maxWidth: .infinity)
+                    if !website.isEmpty {
+                        VStack(spacing: 10) {
+                            QrCode(data: qrUrl, size: 150)
+                            Text("Scan to open & manage on the website")
+                                .font(.caption).foregroundStyle(Color.textSecondary)
+                                .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(width: 180)
+                    }
                 }
             }
         case 1:
