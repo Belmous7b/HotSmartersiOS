@@ -45,6 +45,7 @@ struct HomeScreen: View {
     }
 
     private var demoActive: Bool {
+        if repo.isBuiltInDemo { return false }   // intentional Demo — no warning banner
         switch tab {
         case 0: return repo.demoLive
         case 1: return repo.demoMovies

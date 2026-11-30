@@ -38,7 +38,7 @@ struct DashboardScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     hero
-                    if repo.demoLive || repo.demoMovies || repo.demoSeries {
+                    if !repo.isBuiltInDemo && (repo.demoLive || repo.demoMovies || repo.demoSeries) {
                         DemoBanner()
                     }
                     if !continueItems.isEmpty {

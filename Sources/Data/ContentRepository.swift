@@ -52,6 +52,10 @@ final class ContentRepository: ObservableObject {
     /// Id of the currently connected playlist (used to scope per-playlist stores).
     var currentId: String { current?.id ?? "" }
 
+    /// The connected playlist is the intentional built-in Demo (so the "no channels
+    /// — contact your provider" banner should NOT show).
+    var isBuiltInDemo: Bool { current?.isDemo ?? false }
+
     // MARK: - Series play queue (powers the "next episode" prompt)
     struct PlayItem { let id: String; let title: String; let url: String }
     private(set) var playQueue: [PlayItem] = []
@@ -74,6 +78,15 @@ final class ContentRepository: ObservableObject {
         }
         current = playlist
         loadProgress = LoadProgress()
+
+        // The built-in Demo playlist always serves the bundled demo content
+        // directly (no network) so it is never blank, even if a remote sample
+        // list is unreachable.
+        if playlist.isDemo {
+            loadDemoDirect(label: playlist.name)
+            loadProgress = LoadProgress(stage: "done", live: live.count, movies: movies.count, series: series.count)
+            return true
+        }
 
         // Fast path: restore the last saved snapshot from disk.
         if !force, let snap = ContentCache.load(playlist.id),
@@ -150,6 +163,17 @@ final class ContentRepository: ObservableObject {
     }
 
     private func resetDemoFlags() { demoLive = false; demoMovies = false; demoSeries = false }
+
+    /// Load the bundled demo bouquet straight into the published arrays (used by
+    /// the built-in Demo playlist). No network, no cache — always populated.
+    private func loadDemoDirect(label: String) {
+        xtream = nil
+        epgUrl = nil
+        sourceLabel = label
+        setAll(DemoContent.live, DemoContent.movies, DemoContent.series)
+        setCategories(DemoContent.liveCategories, DemoContent.movieCategories, DemoContent.seriesCategories)
+        demoLive = true; demoMovies = true; demoSeries = true
+    }
 
     // MARK: - internals
 
