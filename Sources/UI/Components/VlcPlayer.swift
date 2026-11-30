@@ -57,7 +57,7 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
 
     func seek(toFraction f: Double) { mediaPlayer.position = Float(max(0, min(1, f))) }
     func skip(_ seconds: Int) {
-        let cur = Int(mediaPlayer.time?.intValue ?? 0)
+        let cur = Int(mediaPlayer.time.intValue)
         mediaPlayer.time = VLCTime(int: Int32(max(0, cur + seconds * 1000)))
     }
 
@@ -120,7 +120,7 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
     func mediaPlayerTimeChanged(_ aNotification: Notification!) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.positionMs = Int(self.mediaPlayer.time?.intValue ?? 0)
+            self.positionMs = Int(self.mediaPlayer.time.intValue)
             self.durationMs = Int(self.mediaPlayer.media?.length?.intValue ?? 0)
             self.isPlaying = self.mediaPlayer.isPlaying
             if self.durationMs > 0 { self.onProgress(self.positionMs, self.durationMs) }
