@@ -311,6 +311,19 @@ struct LiveScreen: View {
                 )
                 .ignoresSafeArea()
 
+            if fsPlayer.isBuffering {
+                ZStack {
+                    VStack(spacing: 10) {
+                        ProgressView().tint(.hotRed).scaleEffect(1.4)
+                        Text(tr("Zapping…")).font(.caption.bold()).foregroundStyle(.white)
+                    }
+                    .padding(20)
+                    .background(Color.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
+            }
+
             if zapInfoVisible, let z = zapChannel ?? cur { fsInfoBar(z) }
 
             if fsPlayer.isError { fsToast(tr("Channel unavailable")) }

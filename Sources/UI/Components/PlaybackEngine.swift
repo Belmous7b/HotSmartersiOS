@@ -1,4 +1,6 @@
 import SwiftUI
+import Combine
+import AVFoundation
 
 /// Picks the playback engine by URL. **AVPlayer** for MP4/MOV/HLS (it plays
 /// fragmented MP4 and HLS natively and instantly — the demo + most VOD), and
@@ -16,7 +18,24 @@ final class LivePlayer: ObservableObject {
     let vlc = VlcPlayerController()
     let av = PlayerController()
     @Published private(set) var usingAv = false
+    /// True while a newly-selected channel is loading (drives the "Zapping…" spinner).
+    @Published private(set) var isBuffering = false
     private var loadedUrl = ""
+    private var bag = Set<AnyCancellable>()
+    private var avStatusObserver: NSKeyValueObservation?
+
+    init() {
+        // Clear the spinner only when the engine is *actually rendering*:
+        // VLC publishes isPlaying on its .playing state; AVPlayer sets isPlaying
+        // the instant play() is called (too early), so watch timeControlStatus.
+        vlc.$isPlaying.sink { [weak self] p in if p { self?.isBuffering = false } }.store(in: &bag)
+        vlc.$isError.sink  { [weak self] e in if e { self?.isBuffering = false } }.store(in: &bag)
+        avStatusObserver = av.player.observe(\.timeControlStatus) { [weak self] player, _ in
+            if player.timeControlStatus == .playing {
+                Task { @MainActor in self?.isBuffering = false }
+            }
+        }
+    }
 
     /// Error state of the active engine (AVPlayer auto-reconnects, so only VLC
     /// surfaces a hard error to the UI).
@@ -28,6 +47,7 @@ final class LivePlayer: ObservableObject {
     func load(url: String, force: Bool = false) {
         guard force || url != loadedUrl else { return }
         loadedUrl = url
+        isBuffering = true
         if isAvPlayable(url) {
             usingAv = true
             vlc.pause()
@@ -45,7 +65,7 @@ final class LivePlayer: ObservableObject {
     /// back after fullscreen).
     func resume() { if usingAv { av.player.play() } else { vlc.resume() } }
 
-    func teardown() { loadedUrl = ""; av.teardown(); vlc.teardown() }
+    func teardown() { loadedUrl = ""; isBuffering = false; av.teardown(); vlc.teardown() }
 }
 
 /// Renders whichever engine `LivePlayer` currently uses.
