@@ -263,6 +263,7 @@ struct LiveScreen: View {
                         if let id = cur?.id, let xc = repo.xtream {
                             let u = xc.catchupUrl(streamId: id, programme: p)
                             showCatchup = false
+                            fullscreen = false   // leave the fullscreen cover before pushing the player
                             onFullscreenPlay(u, "\(cur?.name ?? "") • \(p.title)")
                         }
                     } label: {
@@ -324,21 +325,38 @@ struct LiveScreen: View {
             PinDialog(onDismiss: { fsPendingCat = nil },
                       onSuccess: { unlocked.insert(cat.id); fsCat = cat.id; fsPendingCat = nil })
         }
+        .appDialog(isPresented: $showFavDialog) {
+            if let c = cur {
+                FavoriteDialog(kind: .live, streamId: c.id, name: c.name, poster: c.logo, url: c.url, group: c.group) {
+                    showFavDialog = false; refreshTick += 1
+                }
+            }
+        }
+        .appDialog(isPresented: $showCatchup) { catchupDialog }
     }
 
     private var fsTopBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             fsIconButton("arrow.left") {
                 if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } }
                 else { fullscreen = false }
             }
             fsIconButton("list.bullet") { withAnimation(.easeOut(duration: 0.2)) { fsListVisible.toggle() } }
-            Spacer()
             if let c = cur {
                 Text(c.name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Color.black.opacity(0.4), in: Capsule())
             }
+            Spacer()
+            // Same actions as the inline preview: favorite, add-to-folder, catch-up
+            // (if the channel supports it), refresh, and exit fullscreen.
+            fsIconButton(curIsFav ? "heart.fill" : "heart", tint: curIsFav ? .hotRed : .white) { toggleFav() }
+            fsIconButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
+            if isXtream, cur?.archive == true {
+                fsIconButton("clock.arrow.circlepath") { loadCatchup() }
+            }
+            fsIconButton("arrow.clockwise") { reloadPreview() }
+            fsIconButton("arrow.down.right.and.arrow.up.left") { fullscreen = false }
         }
         .padding(16)
     }
@@ -455,9 +473,9 @@ struct LiveScreen: View {
         .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
 
-    private func fsIconButton(_ system: String, action: @escaping () -> Void) -> some View {
+    private func fsIconButton(_ system: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: system).font(.title3).foregroundStyle(.white)
+            Image(systemName: system).font(.title3).foregroundStyle(tint)
                 .frame(width: 44, height: 44).background(Color.black.opacity(0.4), in: Circle())
         }
         .buttonStyle(.plain)
