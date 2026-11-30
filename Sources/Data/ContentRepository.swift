@@ -79,11 +79,10 @@ final class ContentRepository: ObservableObject {
         current = playlist
         loadProgress = LoadProgress()
 
-        // The built-in Demo playlist always serves the bundled demo content
-        // directly (no network) so it is never blank, even if a remote sample
-        // list is unreachable.
+        // The built-in Demo playlist loads the hosted sample M3U, and falls back
+        // to the bundled bouquet if the network fails — so it is never blank.
         if playlist.isDemo {
-            loadDemoDirect(label: playlist.name)
+            await loadDemoPlaylist(label: playlist.name)
             loadProgress = LoadProgress(stage: "done", live: live.count, movies: movies.count, series: series.count)
             return true
         }
@@ -164,8 +163,22 @@ final class ContentRepository: ObservableObject {
 
     private func resetDemoFlags() { demoLive = false; demoMovies = false; demoSeries = false }
 
-    /// Load the bundled demo bouquet straight into the published arrays (used by
-    /// the built-in Demo playlist). No network, no cache — always populated.
+    /// Connect the built-in Demo playlist: fetch the hosted sample M3U; if that
+    /// fails or is empty, fall back to the bundled bouquet so it's never blank.
+    private func loadDemoPlaylist(label: String) async {
+        if let body = await Http.getString(DemoContent.demoM3uUrl) {
+            let parsed = M3uParser.parse(body)
+            if !(parsed.live.isEmpty && parsed.movies.isEmpty && parsed.series.isEmpty) {
+                loadFromM3u(parsed, label: label)
+                demoLive = false; demoMovies = false; demoSeries = false
+                return
+            }
+        }
+        loadDemoDirect(label: label)
+    }
+
+    /// Load the bundled demo bouquet straight into the published arrays (fallback
+    /// for the Demo playlist when the hosted list is unreachable). No network.
     private func loadDemoDirect(label: String) {
         xtream = nil
         epgUrl = nil

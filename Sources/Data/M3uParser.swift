@@ -23,6 +23,7 @@ enum M3uParser {
         var eLogo: String? = nil
         var eGroup: String? = nil
         var eTvg: String? = nil
+        var eType: String? = nil
 
         for rawLine in raw {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
@@ -42,6 +43,7 @@ enum M3uParser {
                 eLogo = attr(line, "tvg-logo") ?? attr(line, "logo")
                 eGroup = attr(line, "group-title") ?? pendingGroup
                 eTvg = attr(line, "tvg-id")
+                eType = attr(line, "tvg-type")
                 haveExtinf = true
             } else if line.hasPrefix("#") {
                 // #EXTVLCOPT / #KODIPROP / comments — ignore.
@@ -51,14 +53,16 @@ enum M3uParser {
                     let id = "m3u_\(counter)"
                     counter += 1
                     let g = (eGroup ?? "").lowercased()
-                    if g.contains("series") || g.contains("tv show") {
+                    let t = (eType ?? "").lowercased()
+                    if t == "series" || g.contains("series") || g.contains("tv show") {
                         series.append(VodItem(id: id, name: eName, poster: eLogo, group: eGroup, url: url, type: .series))
-                    } else if g.contains("movie") || g.contains("vod") || g.contains("film") {
+                    } else if t == "movie" || t == "vod" || g.contains("movie") || g.contains("vod") || g.contains("film") {
                         movies.append(VodItem(id: id, name: eName, poster: eLogo, group: eGroup, url: url, type: .movie))
                     } else {
                         live.append(LiveChannel(id: id, name: eName, logo: eLogo, group: eGroup, url: url, tvgId: eTvg, archive: false))
                     }
                     haveExtinf = false
+                    eType = nil
                     pendingGroup = nil
                 }
             }
