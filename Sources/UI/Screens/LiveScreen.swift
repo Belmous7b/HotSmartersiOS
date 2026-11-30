@@ -9,8 +9,8 @@ struct LiveScreen: View {
     let onFullscreenPlay: (String, String) -> Void
 
     @EnvironmentObject var repo: ContentRepository
-    @StateObject private var player = VlcPlayerController()      // inline preview
-    @StateObject private var fsPlayer = VlcPlayerController()    // fullscreen (own surface)
+    @StateObject private var player = LivePlayer()      // inline preview (AVPlayer or VLC)
+    @StateObject private var fsPlayer = LivePlayer()    // fullscreen (own surface)
 
     @State private var mode: LiveMode = .channels
     @State private var searchOpen = false
@@ -176,7 +176,7 @@ struct LiveScreen: View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottom) {
                 Color.black
-                VlcPlayerView(controller: player)
+                LivePlayerView(player: player)
                 HStack(spacing: 16) {
                     ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed) { toggleFav() }
                     ctrlButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
@@ -284,7 +284,7 @@ struct LiveScreen: View {
         ZStack(alignment: .topLeading) {
             Color.black.ignoresSafeArea()
 
-            VlcPlayerView(controller: fsPlayer)
+            LivePlayerView(player: fsPlayer)
                 .ignoresSafeArea()
 
             // Transparent gesture-catcher above the video (VLC's view eats touches),

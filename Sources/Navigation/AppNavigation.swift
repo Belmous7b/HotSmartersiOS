@@ -121,8 +121,16 @@ struct RootNavigationView: View {
                 .toolbar(.hidden, for: .navigationBar)
 
         case let .player(url, title, resumeId):
-            PlayerScreen(url: url, title: title, resumeId: resumeId, onBack: { router.pop() })
-                .toolbar(.hidden, for: .navigationBar)
+            Group {
+                // MP4 / HLS play on AVPlayer (handles fragmented MP4 instantly);
+                // MKV / AVI / TS stay on the VLC player.
+                if isAvPlayable(url) {
+                    AVPlayerScreen(url: url, title: title, resumeId: resumeId, onBack: { router.pop() })
+                } else {
+                    PlayerScreen(url: url, title: title, resumeId: resumeId, onBack: { router.pop() })
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
 
         case let .series(id, title):
             SeriesDetailScreen(

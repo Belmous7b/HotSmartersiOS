@@ -39,6 +39,17 @@ final class PlayerController: ObservableObject {
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
         player.allowsExternalPlayback = false   // hides the native AirPlay button
+        PlayerController.activateAudioSession()
+    }
+
+    /// AVPlayer respects the silent switch unless the audio session is `.playback`
+    /// (VLC configures its own session; AVPlayer does not). Set it once.
+    private static var audioConfigured = false
+    private static func activateAudioSession() {
+        guard !audioConfigured else { return }
+        audioConfigured = true
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
     }
 
     // MARK: - Embedded audio / subtitle tracks (multi-language streams)
