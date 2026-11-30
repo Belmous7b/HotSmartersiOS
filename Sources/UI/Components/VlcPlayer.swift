@@ -1,32 +1,41 @@
 import SwiftUI
 import MobileVLCKit
 
-/// VLC-backed player used for Live TV. Unlike AVPlayer, VLC decodes the MPEG-TS,
-/// HLS and exotic audio/video codecs that real IPTV live streams use.
+/// VLC-backed player used for BOTH live TV and VOD (movies/series). VLC decodes
+/// MPEG-TS, MKV, AVI, HLS and the codecs AVPlayer refuses — which is why live and
+/// most VOD titles wouldn't play on the native player.
 ///
-/// Switching channels calls `load(url:)` again on this SAME instance, which swaps
-/// the media source in place — no reconnect / black screen between channels.
+/// Switching sources calls `load(...)` again on the SAME instance (swaps in place).
 final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     let mediaPlayer = VLCMediaPlayer()
     private var currentUrl = ""
 
-    /// Published playback state for the UI (buffering spinner / "unavailable" toast).
     @Published var isError = false
     @Published var isBuffering = false
+    @Published var isPlaying = false
+    @Published var positionMs: Int = 0
+    @Published var durationMs: Int = 0
+
+    /// Called when playback reaches the end (powers auto-play-next).
+    var onEnded: () -> Void = {}
+    /// Called ~4×/s with (positionMs, durationMs).
+    var onProgress: (Int, Int) -> Void = { _, _ in }
+
+    private var resumeId = ""
+    private var pendingSeekMs: Int = 0
 
     override init() {
         super.init()
         mediaPlayer.delegate = self
     }
 
-    /// Point VLC at the UIView it should render into.
-    func attach(to view: UIView) {
-        mediaPlayer.drawable = view
-    }
+    func attach(to view: UIView) { mediaPlayer.drawable = view }
 
-    func load(url: String) {
+    /// Load a stream. `resumeId` (VOD only) restores the last playback position.
+    func load(url: String, resumeId: String = "") {
         guard let u = URL(string: url) else { return }
         currentUrl = url
+        self.resumeId = resumeId
         isError = false
         isBuffering = true
         let media = VLCMedia(url: u)
@@ -34,19 +43,59 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
         media.addOption(":network-caching=1500")
         media.addOption(":live-caching=1500")
         mediaPlayer.media = media
+        pendingSeekMs = resumeId.isEmpty ? 0 : Int(ResumeStore.position(resumeId))
         mediaPlayer.play()
     }
 
-    func reload() { if !currentUrl.isEmpty { load(url: currentUrl) } }
-    func pause() { if mediaPlayer.isPlaying { mediaPlayer.pause() } }
-    func resume() { if !mediaPlayer.isPlaying { mediaPlayer.play() } }
+    func reload() { if !currentUrl.isEmpty { load(url: currentUrl, resumeId: resumeId) } }
+    func pause() { if mediaPlayer.isPlaying { mediaPlayer.pause(); isPlaying = false } }
+    func resume() { if !mediaPlayer.isPlaying { mediaPlayer.play(); isPlaying = true } }
+    func togglePlayPause() {
+        if mediaPlayer.isPlaying { mediaPlayer.pause() } else { mediaPlayer.play() }
+        isPlaying = mediaPlayer.isPlaying
+    }
+
+    func seek(toFraction f: Double) { mediaPlayer.position = Float(max(0, min(1, f))) }
+    func skip(_ seconds: Int) {
+        if seconds >= 0 { mediaPlayer.jumpForward(Int32(seconds)) }
+        else { mediaPlayer.jumpBackward(Int32(-seconds)) }
+    }
+
+    var rate: Float {
+        get { mediaPlayer.rate }
+        set { mediaPlayer.rate = newValue }
+    }
+
+    // MARK: Embedded tracks (id -1 = disabled for subtitles)
+
+    struct Track: Identifiable, Hashable { let id: Int; let name: String }
+
+    private func tracks(_ idxs: [Any]?, _ names: [Any]?) -> [Track] {
+        let ids = (idxs as? [NSNumber]) ?? []
+        let nms = (names as? [String]) ?? []
+        return zip(ids, nms).map { Track(id: Int(truncating: $0.0), name: $0.1) }
+    }
+    var audioTracks: [Track] { tracks(mediaPlayer.audioTrackIndexes, mediaPlayer.audioTrackNames) }
+    var subtitleTracks: [Track] { tracks(mediaPlayer.videoSubTitlesIndexes, mediaPlayer.videoSubTitlesNames) }
+    var currentAudioTrack: Int { Int(mediaPlayer.currentAudioTrackIndex) }
+    var currentSubtitleTrack: Int { Int(mediaPlayer.currentVideoSubTitleIndex) }
+    func selectAudioTrack(_ id: Int) { mediaPlayer.currentAudioTrackIndex = Int32(id) }
+    func selectSubtitleTrack(_ id: Int) { mediaPlayer.currentVideoSubTitleIndex = Int32(id) }
+
+    /// Load an external subtitle (SRT) from a local file and enable it.
+    func addExternalSubtitle(fileURL: URL) {
+        mediaPlayer.addPlaybackSlave(fileURL, type: .subtitle, enforce: true)
+    }
 
     func teardown() {
+        if !resumeId.isEmpty {
+            ResumeStore.save(resumeId, positionMs: Int64(positionMs), durationMs: Int64(durationMs))
+        }
         mediaPlayer.stop()
         mediaPlayer.drawable = nil
     }
 
-    // MARK: VLCMediaPlayerDelegate (called by VLC; hop to main for @Published)
+    // MARK: VLCMediaPlayerDelegate
 
     func mediaPlayerStateChanged(_ aNotification: Notification!) {
         let s = mediaPlayer.state
@@ -54,20 +103,35 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
             guard let self else { return }
             switch s {
             case .error:   self.isError = true;  self.isBuffering = false
-            case .playing: self.isError = false; self.isBuffering = false
+            case .playing:
+                self.isError = false; self.isBuffering = false; self.isPlaying = true
+                if self.pendingSeekMs > 0 && self.mediaPlayer.isSeekable {
+                    self.mediaPlayer.time = VLCTime(int: Int32(self.pendingSeekMs))
+                    self.pendingSeekMs = 0
+                }
+            case .paused:  self.isPlaying = false
             case .buffering, .opening, .esAdded: self.isBuffering = true
+            case .ended:   self.isPlaying = false; self.onEnded()
             default: break
             }
+        }
+    }
+
+    func mediaPlayerTimeChanged(_ aNotification: Notification!) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.positionMs = Int(self.mediaPlayer.time?.intValue ?? 0)
+            self.durationMs = Int(self.mediaPlayer.media?.length?.intValue ?? 0)
+            self.isPlaying = self.mediaPlayer.isPlaying
+            if self.durationMs > 0 { self.onProgress(self.positionMs, self.durationMs) }
         }
     }
 }
 
 /// SwiftUI host for a `VlcPlayerController`'s video output.
 ///
-/// `active` lets two views (the inline preview and a fullscreen cover) share ONE
-/// player: only the active surface claims the VLC drawable, so entering/leaving
-/// fullscreen just moves the output of the *same* running stream — instant, with
-/// no reconnect or quality drop.
+/// `active` lets two views share one player (used by the live preview/fullscreen):
+/// only the active surface claims the VLC drawable.
 struct VlcPlayerView: UIViewRepresentable {
     @ObservedObject var controller: VlcPlayerController
     var active: Bool = true

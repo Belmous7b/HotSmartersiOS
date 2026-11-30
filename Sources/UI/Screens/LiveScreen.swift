@@ -39,6 +39,8 @@ struct LiveScreen: View {
     @State private var zapInfoVisible = false
     @State private var zapWork: DispatchWorkItem?
     @State private var infoHideWork: DispatchWorkItem?
+    @State private var fsControlsVisible = true
+    @State private var fsHideWork: DispatchWorkItem?
 
     private var isXtream: Bool { repo.xtream != nil }
 
@@ -285,7 +287,10 @@ struct LiveScreen: View {
             VlcPlayerView(controller: fsPlayer)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
-                .onTapGesture { if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } } }
+                .onTapGesture {
+                    if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } }
+                    else { toggleFsControls() }
+                }
                 .gesture(
                     DragGesture(minimumDistance: 24)
                         .onEnded { v in
@@ -306,9 +311,9 @@ struct LiveScreen: View {
                 fsDrawer.transition(.move(edge: .leading))
             }
 
-            fsTopBar   // on top so back / list stay tappable over the drawer
+            if fsControlsVisible { fsTopBar }   // auto-hides; tap video to toggle
         }
-        .onAppear { player.pause(); if let c = cur { fsPlayer.load(url: c.url) } }
+        .onAppear { player.pause(); if let c = cur { fsPlayer.load(url: c.url) }; flashFsControls() }
         .onDisappear { fsPlayer.teardown(); if let c = cur { player.load(url: c.url) } }
         .appDialog(item: $fsPendingCat) { cat in
             PinDialog(onDismiss: { fsPendingCat = nil },
@@ -463,6 +468,19 @@ struct LiveScreen: View {
         let work = DispatchWorkItem { playChannel(next, flash: false) }
         zapWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func toggleFsControls() {
+        if fsControlsVisible { fsHideWork?.cancel(); withAnimation { fsControlsVisible = false } }
+        else { flashFsControls() }
+    }
+
+    private func flashFsControls() {
+        withAnimation { fsControlsVisible = true }
+        fsHideWork?.cancel()
+        let w = DispatchWorkItem { withAnimation { fsControlsVisible = false } }
+        fsHideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
 
     private func showInfoBar() {
