@@ -38,6 +38,9 @@ struct DashboardScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     hero
+                    if repo.demoLive || repo.demoMovies || repo.demoSeries {
+                        DemoBanner()
+                    }
                     if !continueItems.isEmpty {
                         section(tr("Continue Watching")) {
                             ScrollView(.horizontal, showsIndicators: false) {
