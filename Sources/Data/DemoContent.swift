@@ -20,31 +20,22 @@ enum DemoContent {
     /// Upload `demo-playlist.m3u` (in the repo root) here to keep it VLC-friendly.
     static let demoM3uUrl = "https://pomf2.lain.la/f/qyspxa33.m3u"
 
-    // MARK: - Stream pools (public, royalty-free, play instantly in VLC)
+    // MARK: - Stream pools
 
-    /// HLS live samples (VLC decodes HLS natively).
-    private static let liveStreams = [
-        "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8",
+    /// Public HLS samples that start **instantly** (adaptive bitrate) and play in
+    /// AVPlayer — all verified reachable 2026-11-30. HLS gives the fastest
+    /// time-to-first-frame for the demo, on any connection.
+    private static let fastStreams = [
         "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
         "https://test-streams.mux.dev/tos_ismc/main.m3u8",
+        "https://test-streams.mux.dev/pts_shift/master.m3u8",
+        "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8",
+        "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8",
+        "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+        "https://moctobpltc-i.akamaihd.net/hls/live/571329/eight/playlist.m3u8",
     ]
-
-    /// Faststart MP4 samples (moov at front → instant start in VLC).
-    private static let vodStreams = [
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/VolkswagenGTIReview.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WhatCarCanYouGetForAGrand.mp4",
-    ]
+    private static var liveStreams: [String] { fastStreams }
+    private static var vodStreams: [String]  { fastStreams }
 
     static var playlist: Playlist {
         Playlist(id: demoPlaylistId, name: "Demo", type: .m3u, url: demoM3uUrl)
