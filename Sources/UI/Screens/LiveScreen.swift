@@ -429,7 +429,7 @@ struct LiveScreen: View {
                 }
             }
             .frame(width: 178)
-            .background(Color.darkSurface.opacity(0.7))
+            .background(Color.darkSurface.opacity(0.4))
 
             Divider().background(Color.dividerColor)
 
@@ -451,7 +451,8 @@ struct LiveScreen: View {
             .frame(width: 320)
         }
         .frame(maxHeight: .infinity)
-        .background(Color.darkBg.opacity(0.97))
+        // ~50% transparent so the live video stays visible behind the drawer.
+        .background(Color.darkBg.opacity(0.5))
         .overlay(Rectangle().frame(width: 1).foregroundStyle(Color.dividerColor), alignment: .trailing)
         .ignoresSafeArea(edges: .bottom)
     }
