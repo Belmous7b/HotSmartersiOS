@@ -121,7 +121,7 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.positionMs = Int(self.mediaPlayer.time.intValue)
-            self.durationMs = Int(self.mediaPlayer.media?.length?.intValue ?? 0)
+            self.durationMs = Int(self.mediaPlayer.media?.length.intValue ?? 0)
             self.isPlaying = self.mediaPlayer.isPlaying
             if self.durationMs > 0 { self.onProgress(self.positionMs, self.durationMs) }
         }
