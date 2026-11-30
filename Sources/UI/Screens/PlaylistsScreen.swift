@@ -276,11 +276,14 @@ struct PlaylistsScreen: View {
     }
 
     private func open(_ p: Playlist) {
-        if isExpired(p) { expired = ExpiredBox(name: p.name); return }
         Task {
             error = nil; connecting = p.name
+            // If it looks expired, forget it and reconnect from scratch so we
+            // re-check the server — this recovers a playlist renewed on the panel.
+            if isExpired(p) { repo.forget(p.id) }
             let ok = await repo.connect(p)
             connecting = nil
+            if isExpired(p) { expired = ExpiredBox(name: p.name); return }
             if ok { onOpen() } else { failed = p.name }
         }
     }

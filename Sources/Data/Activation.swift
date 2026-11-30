@@ -154,9 +154,11 @@ final class ActivationStore: ObservableObject {
         let newById = Dictionary(mapped.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for old in previous where old.type != .website {
             if let now = newById[old.id] {
-                if sig(now) != sig(old) { ContentCache.remove(old.id) }
+                // Edited/renewed on the panel → forget cached content AND the old
+                // expiry, so it reconnects from scratch and re-learns its status.
+                if sig(now) != sig(old) { ContentCache.remove(old.id); ExpiryStore.remove(old.id) }
             } else {
-                ContentCache.remove(old.id)
+                ContentCache.remove(old.id); ExpiryStore.remove(old.id)
             }
         }
         Prefs.setPlaylists(mapped + websiteOnly)
