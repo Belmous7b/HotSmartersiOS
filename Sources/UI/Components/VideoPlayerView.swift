@@ -8,10 +8,13 @@ struct VideoPlayerView: UIViewControllerRepresentable {
     @ObservedObject var controller: PlayerController
     var showControls: Bool = true
     var gravity: AVLayerVideoGravity = .resizeAspect
+    /// When false, this view detaches the player so another surface (e.g. the
+    /// fullscreen one) can render the SAME player without reloading it.
+    var active: Bool = true
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let vc = AVPlayerViewController()
-        vc.player = controller.player
+        vc.player = active ? controller.player : nil
         vc.showsPlaybackControls = showControls
         vc.videoGravity = gravity
         vc.allowsPictureInPicturePlayback = false
@@ -22,7 +25,8 @@ struct VideoPlayerView: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {
         vc.showsPlaybackControls = showControls
         vc.videoGravity = gravity
-        if vc.player !== controller.player { vc.player = controller.player }
+        let want = active ? controller.player : nil
+        if vc.player !== want { vc.player = want }
     }
 }
 

@@ -68,17 +68,20 @@ final class LivePlayer: ObservableObject {
     func teardown() { loadedUrl = ""; isBuffering = false; av.teardown(); vlc.teardown() }
 }
 
-/// Renders whichever engine `LivePlayer` currently uses.
+/// Renders whichever engine `LivePlayer` currently uses. `active` decides whether
+/// THIS surface renders the (shared) player — the inactive one detaches so the
+/// video moves between preview and fullscreen without reloading.
 struct LivePlayerView: View {
     @ObservedObject var player: LivePlayer
+    var active: Bool = true
 
     var body: some View {
         ZStack {
             Color.black
             if player.usingAv {
-                VideoPlayerView(controller: player.av, showControls: false)
+                VideoPlayerView(controller: player.av, showControls: false, active: active)
             } else {
-                VlcPlayerView(controller: player.vlc)
+                VlcPlayerView(controller: player.vlc, active: active)
             }
         }
     }

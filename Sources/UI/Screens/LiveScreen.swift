@@ -9,8 +9,7 @@ struct LiveScreen: View {
     let onFullscreenPlay: (String, String) -> Void
 
     @EnvironmentObject var repo: ContentRepository
-    @StateObject private var player = LivePlayer()      // inline preview (AVPlayer or VLC)
-    @StateObject private var fsPlayer = LivePlayer()    // fullscreen (own surface)
+    @StateObject private var player = LivePlayer()      // one player, shared by preview + fullscreen
 
     @State private var mode: LiveMode = .channels
     @State private var searchOpen = false
@@ -178,7 +177,7 @@ struct LiveScreen: View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottom) {
                 Color.black
-                LivePlayerView(player: player)
+                LivePlayerView(player: player, active: !fullscreen)
                 HStack(spacing: 16) {
                     ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed) { toggleFav() }
                     ctrlButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
@@ -287,7 +286,7 @@ struct LiveScreen: View {
         ZStack(alignment: .topLeading) {
             Color.black.ignoresSafeArea()
 
-            LivePlayerView(player: fsPlayer)
+            LivePlayerView(player: player, active: fullscreen)
                 .ignoresSafeArea()
 
             // Transparent gesture-catcher above the video (VLC's view eats touches),
@@ -311,7 +310,7 @@ struct LiveScreen: View {
                 )
                 .ignoresSafeArea()
 
-            if fsPlayer.isBuffering {
+            if player.isBuffering {
                 ZStack {
                     VStack(spacing: 10) {
                         ProgressView().tint(.hotRed).scaleEffect(1.4)
@@ -326,7 +325,7 @@ struct LiveScreen: View {
 
             if zapInfoVisible, let z = zapChannel ?? cur { fsInfoBar(z) }
 
-            if fsPlayer.isError { fsToast(tr("Channel unavailable")) }
+            if player.isError { fsToast(tr("Channel unavailable")) }
 
             if fsListVisible {
                 fsDrawer.transition(.move(edge: .leading))
@@ -334,8 +333,9 @@ struct LiveScreen: View {
 
             if fsControlsVisible { fsTopBar }   // auto-hides; tap video to toggle
         }
-        .onAppear { player.pause(); if let c = cur { fsPlayer.load(url: c.url) }; rebuildFsChannels(); flashFsControls() }
-        .onDisappear { fsPlayer.teardown(); if let c = cur { player.load(url: c.url); player.resume() } }
+        // Same player as the preview — the video surface just moves to fullscreen
+        // (no reload/pause), so going in and out is seamless and keeps quality.
+        .onAppear { rebuildFsChannels(); flashFsControls() }
         .appDialog(item: $fsPendingCat) { cat in
             PinDialog(onDismiss: { fsPendingCat = nil },
                       onSuccess: { unlocked.insert(cat.id); fsCat = cat.id; fsPendingCat = nil })
@@ -627,7 +627,7 @@ struct LiveScreen: View {
     private func loadEpgAndPreview() {
         guard let c = cur else { return }
         // Switch the stream in place on whichever surface is showing.
-        if fullscreen { fsPlayer.load(url: c.url) } else { player.load(url: c.url) }
+        player.load(url: c.url)
         Task {
             if isXtream { epg = await repo.xtream?.getShortEpg(streamId: c.id) ?? [] }
             else { epg = Epg.shared.forChannel(c.tvgId) }
@@ -636,7 +636,7 @@ struct LiveScreen: View {
 
     private func reloadPreview() {
         guard let c = cur else { return }
-        if fullscreen { fsPlayer.load(url: c.url, force: true) } else { player.load(url: c.url, force: true) }
+        player.load(url: c.url, force: true)
     }
 
     private func toggleFav() {
