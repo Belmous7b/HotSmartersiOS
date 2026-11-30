@@ -286,6 +286,10 @@ struct LiveScreen: View {
 
             VlcPlayerView(controller: fsPlayer)
                 .ignoresSafeArea()
+
+            // Transparent gesture-catcher above the video (VLC's view eats touches),
+            // below the drawer / top bar — handles tap-to-toggle and swipe-to-zap.
+            Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } }
@@ -302,6 +306,7 @@ struct LiveScreen: View {
                             }
                         }
                 )
+                .ignoresSafeArea()
 
             if zapInfoVisible, let z = zapChannel ?? cur { fsInfoBar(z) }
 

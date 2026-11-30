@@ -41,8 +41,13 @@ struct PlayerScreen: View {
             Color.black.ignoresSafeArea()
             VlcPlayerView(controller: player)
                 .ignoresSafeArea()
+
+            // Transparent tap-catcher ABOVE the video (VLC's view eats taps itself),
+            // BELOW the control buttons — so taps toggle the controls reliably.
+            Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { toggleControls() }
+                .ignoresSafeArea()
 
             if player.isBuffering && !player.isPlaying {
                 ProgressView().tint(.hotRed).scaleEffect(1.4)
