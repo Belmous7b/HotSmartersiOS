@@ -57,8 +57,8 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
 
     func seek(toFraction f: Double) { mediaPlayer.position = Float(max(0, min(1, f))) }
     func skip(_ seconds: Int) {
-        if seconds >= 0 { mediaPlayer.jumpForward(Int32(seconds)) }
-        else { mediaPlayer.jumpBackward(Int32(-seconds)) }
+        let cur = Int(mediaPlayer.time?.intValue ?? 0)
+        mediaPlayer.time = VLCTime(int: Int32(max(0, cur + seconds * 1000)))
     }
 
     var rate: Float {
