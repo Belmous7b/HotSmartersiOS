@@ -37,7 +37,9 @@ final class PlayerController: ObservableObject {
     private(set) var subtitleOffsetMs: Int64 = 0
 
     init() {
-        player.automaticallyWaitsToMinimizeStalling = true
+        // Start playing as soon as *any* data is ready instead of pre-buffering a
+        // large cushion first — big difference in time-to-first-frame.
+        player.automaticallyWaitsToMinimizeStalling = false
         player.allowsExternalPlayback = false   // hides the native AirPlay button
         PlayerController.activateAudioSession()
     }
@@ -89,6 +91,8 @@ final class PlayerController: ObservableObject {
             "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": Http.userAgent]
         ])
         let item = AVPlayerItem(asset: asset)
+        // Keep the initial buffer small so the first frame shows quickly.
+        item.preferredForwardBufferDuration = 2
         player.replaceCurrentItem(with: item)
 
         observe(item: item)
