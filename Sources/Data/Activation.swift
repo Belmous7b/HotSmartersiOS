@@ -142,8 +142,11 @@ final class ActivationStore: ObservableObject {
     }
 
     private func adoptPlaylists(_ playlists: [PanelPlaylist]) {
-        let mapped = playlists.enumerated().map { (i, p) in
-            Playlist(id: p.id.isEmpty ? "panel_\(i)" : p.id, name: p.name,
+        let mapped = playlists.map { p in
+            // Stable id (from credentials) when the panel gives none, so a playlist
+            // always keeps the SAME id across syncs — its cache/favorites/etc. never
+            // get reassigned to a different playlist if the panel's order changes.
+            Playlist(id: p.id.isEmpty ? "panel_\(stablePanelId(p))" : p.id, name: p.name,
                      type: p.type == "m3u" ? .m3u : .xtream,
                      host: p.host, username: p.username, password: p.password,
                      url: p.url, epgUrl: p.epgUrl, pin: p.pin)
@@ -162,6 +165,13 @@ final class ActivationStore: ObservableObject {
             }
         }
         Prefs.setPlaylists(mapped + websiteOnly)
+    }
+
+    private func stablePanelId(_ p: PanelPlaylist) -> String {
+        let s = "\(p.type)|\(p.host)|\(p.username)|\(p.url)".lowercased()
+        var h: UInt64 = 5381
+        for b in s.utf8 { h = (h &* 33) &+ UInt64(b) }
+        return String(h, radix: 36)
     }
 
     private func sig(_ p: Playlist) -> String {

@@ -1,38 +1,101 @@
 import SwiftUI
+import ImageIO
+import UIKit
 
-/// Thin wrapper over AsyncImage so every poster/thumbnail across the app has the
-/// same placeholder + fill/fit behaviour (equivalent to the Android Coil usage).
+/// Shared decoded-image cache. AsyncImage keeps no persistent memory cache, so it
+/// re-downloads + re-decodes posters on every scroll. This keeps decoded, already
+/// down-sampled images in memory (plus the on-disk URLCache) so covers that were
+/// seen once snap back instantly.
+final class ImageMemoryCache {
+    static let shared = ImageMemoryCache()
+    let cache = NSCache<NSString, UIImage>()
+    private init() {
+        cache.countLimit = 500
+        cache.totalCostLimit = 96 * 1024 * 1024   // ~96 MB of decoded pixels
+    }
+}
+
+@MainActor
+final class RemoteImageModel: ObservableObject {
+    @Published var image: UIImage?
+    private var loadingKey: String?
+
+    func load(_ urlString: String?, maxPixel: CGFloat) {
+        guard let s = urlString?.nonBlank, let url = URL(string: s) else { image = nil; loadingKey = nil; return }
+        if loadingKey == s && image != nil { return }
+        loadingKey = s
+
+        if let cached = ImageMemoryCache.shared.cache.object(forKey: s as NSString) {
+            image = cached
+            return
+        }
+        let targetPixels = maxPixel * UIScreen.main.scale   // main actor — safe here
+        Task { [weak self] in
+            let img = await RemoteImageModel.fetch(url: url, targetPixels: targetPixels)
+            guard let self, self.loadingKey == s else { return }   // ignore if reused for another url
+            if let img { ImageMemoryCache.shared.cache.setObject(img, forKey: s as NSString, cost: img.estimatedCost) }
+            self.image = img
+        }
+    }
+
+    nonisolated static func fetch(url: URL, targetPixels: CGFloat) async -> UIImage? {
+        var req = URLRequest(url: url)
+        req.setValue(Http.userAgent, forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: req) else { return nil }
+        return downsample(data, maxDim: targetPixels) ?? UIImage(data: data)
+    }
+
+    nonisolated static func downsample(_ data: Data, maxDim: CGFloat) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let maxDim = max(maxDim, 64)
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxDim
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+private extension UIImage {
+    var estimatedCost: Int { Int(size.width * size.height * scale * scale * 4) }
+}
+
+/// Thin wrapper with the same API as before (poster/thumbnail with placeholder),
+/// now backed by the fast cached loader instead of AsyncImage.
 struct RemoteImage<Placeholder: View>: View {
     let url: String?
-    var contentMode: ContentMode
+    var contentMode: ContentMode = .fill
+    var maxPixel: CGFloat = 500
     let placeholder: () -> Placeholder
 
-    init(url: String?, contentMode: ContentMode = .fill, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+    @StateObject private var model = RemoteImageModel()
+
+    init(url: String?, contentMode: ContentMode = .fill, maxPixel: CGFloat = 500,
+         @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.url = url
         self.contentMode = contentMode
+        self.maxPixel = maxPixel
         self.placeholder = placeholder
     }
 
     var body: some View {
-        if let s = url, let u = URL(string: s) {
-            AsyncImage(url: u) { phase in
-                switch phase {
-                case .success(let img):
-                    img.resizable().aspectRatio(contentMode: contentMode)
-                case .empty:
-                    ZStack { Color.darkSurface2; ProgressView().tint(.hotRed) }
-                default:
-                    placeholder()
-                }
+        Group {
+            if let img = model.image {
+                Image(uiImage: img).resizable().aspectRatio(contentMode: contentMode)
+            } else {
+                placeholder()
             }
-        } else {
-            placeholder()
         }
+        .onAppear { model.load(url, maxPixel: maxPixel) }
+        .onChange(of: url) { model.load($0, maxPixel: maxPixel) }
     }
 }
 
 extension RemoteImage where Placeholder == Color {
-    init(url: String?, contentMode: ContentMode = .fill) {
-        self.init(url: url, contentMode: contentMode, placeholder: { Color.darkSurface2 })
+    init(url: String?, contentMode: ContentMode = .fill, maxPixel: CGFloat = 500) {
+        self.init(url: url, contentMode: contentMode, maxPixel: maxPixel, placeholder: { Color.darkSurface2 })
     }
 }
