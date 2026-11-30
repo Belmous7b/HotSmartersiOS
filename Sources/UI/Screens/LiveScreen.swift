@@ -41,13 +41,15 @@ struct LiveScreen: View {
     @State private var infoHideWork: DispatchWorkItem?
     @State private var fsControlsVisible = true
     @State private var fsHideWork: DispatchWorkItem?
+    @State private var fsChannelsCache: [LiveChannel] = []
 
     private var isXtream: Bool { repo.xtream != nil }
 
-    /// Channels shown in the fullscreen overlay / used for zapping. Honors the
-    /// overlay's own category filter and hides still-locked adult categories.
-    private var fsChannels: [LiveChannel] {
-        repo.live.filter { ch in
+    /// Channels shown in the fullscreen overlay / used for zapping. Cached in
+    /// `fsChannelsCache` (rebuilt only when the category or playlist changes) so the
+    /// drawer doesn't re-filter the whole list on every render/animation frame.
+    private func rebuildFsChannels() {
+        fsChannelsCache = repo.live.filter { ch in
             let g = ch.group?.nonBlank ?? UNCATEGORIZED
             if let fsCat { return g == fsCat }
             return !isLockedChannel(ch)   // "All" hides locked-until-PIN channels
@@ -293,14 +295,14 @@ struct LiveScreen: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } }
+                    if fsListVisible { withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { fsListVisible = false } }
                     else { toggleFsControls() }
                 }
                 .gesture(
                     DragGesture(minimumDistance: 24)
                         .onEnded { v in
                             if v.startLocation.x < 40 && v.translation.width > 60 {
-                                withAnimation(.easeOut(duration: 0.2)) { fsListVisible = true }   // edge-swipe opens
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { fsListVisible = true }   // edge-swipe opens
                             } else if !fsListVisible {
                                 if v.translation.height < -40 { zap(1) }        // swipe up → next
                                 else if v.translation.height > 40 { zap(-1) }   // swipe down → previous
@@ -319,8 +321,8 @@ struct LiveScreen: View {
 
             if fsControlsVisible { fsTopBar }   // auto-hides; tap video to toggle
         }
-        .onAppear { player.pause(); if let c = cur { fsPlayer.load(url: c.url) }; flashFsControls() }
-        .onDisappear { fsPlayer.teardown(); if let c = cur { player.load(url: c.url) } }
+        .onAppear { player.pause(); if let c = cur { fsPlayer.load(url: c.url) }; rebuildFsChannels(); flashFsControls() }
+        .onDisappear { fsPlayer.teardown(); if let c = cur { player.load(url: c.url); player.resume() } }
         .appDialog(item: $fsPendingCat) { cat in
             PinDialog(onDismiss: { fsPendingCat = nil },
                       onSuccess: { unlocked.insert(cat.id); fsCat = cat.id; fsPendingCat = nil })
@@ -338,10 +340,10 @@ struct LiveScreen: View {
     private var fsTopBar: some View {
         HStack(spacing: 10) {
             fsIconButton("arrow.left") {
-                if fsListVisible { withAnimation(.easeOut(duration: 0.2)) { fsListVisible = false } }
+                if fsListVisible { withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { fsListVisible = false } }
                 else { fullscreen = false }
             }
-            fsIconButton("list.bullet") { withAnimation(.easeOut(duration: 0.2)) { fsListVisible.toggle() } }
+            fsIconButton("list.bullet") { withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { fsListVisible.toggle() } }
             if let c = cur {
                 Text(c.name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 6)
@@ -362,7 +364,7 @@ struct LiveScreen: View {
     }
 
     private func fsInfoBar(_ ch: LiveChannel) -> some View {
-        let number = (fsChannels.firstIndex { $0.id == ch.id }).map { $0 + 1 }
+        let number = (fsChannelsCache.firstIndex { $0.id == ch.id }).map { $0 + 1 }
         let now = (ch.id == cur?.id) ? epg.first(where: { $0.nowPlaying }) : nil
         return VStack {
             Spacer()
@@ -421,14 +423,15 @@ struct LiveScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(fsChannels) { ch in fsChannelRow(ch).id(ch.id) }
+                        ForEach(fsChannelsCache) { ch in fsChannelRow(ch).id(ch.id) }
                     }
                 }
                 .onAppear { if let id = cur?.id { DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) } } }
                 .onChange(of: fsCat) { _ in
+                    rebuildFsChannels()
                     DispatchQueue.main.async {
-                        if let id = cur?.id, fsChannels.contains(where: { $0.id == id }) { proxy.scrollTo(id, anchor: .center) }
-                        else if let first = fsChannels.first?.id { proxy.scrollTo(first, anchor: .top) }
+                        if let id = cur?.id, fsChannelsCache.contains(where: { $0.id == id }) { proxy.scrollTo(id, anchor: .center) }
+                        else if let first = fsChannelsCache.first?.id { proxy.scrollTo(first, anchor: .top) }
                     }
                 }
             }
@@ -491,7 +494,7 @@ struct LiveScreen: View {
     /// Zap to previous (-1) / next (+1) within the overlay's current list, wrapping,
     /// debounced so rapid zapping only actually loads the channel you land on.
     private func zap(_ delta: Int) {
-        let list = fsChannels
+        let list = fsChannelsCache
         guard !list.isEmpty else { return }
         let ref = zapChannel ?? cur
         let idx = ref.flatMap { r in list.firstIndex { $0.id == r.id } } ?? -1
@@ -620,7 +623,7 @@ struct LiveScreen: View {
 
     private func reloadPreview() {
         guard let c = cur else { return }
-        if fullscreen { fsPlayer.load(url: c.url) } else { player.load(url: c.url) }
+        if fullscreen { fsPlayer.load(url: c.url, force: true) } else { player.load(url: c.url, force: true) }
     }
 
     private func toggleFav() {

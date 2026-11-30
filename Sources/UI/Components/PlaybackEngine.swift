@@ -16,12 +16,18 @@ final class LivePlayer: ObservableObject {
     let vlc = VlcPlayerController()
     let av = PlayerController()
     @Published private(set) var usingAv = false
+    private var loadedUrl = ""
 
     /// Error state of the active engine (AVPlayer auto-reconnects, so only VLC
     /// surfaces a hard error to the UI).
     var isError: Bool { usingAv ? false : vlc.isError }
 
-    func load(url: String) {
+    /// `force: false` is a no-op when the exact same stream is already loaded — so
+    /// switching between channels that share a source (common in the demo) is
+    /// instant, with no reload/black flash. `force: true` always reloads (refresh).
+    func load(url: String, force: Bool = false) {
+        guard force || url != loadedUrl else { return }
+        loadedUrl = url
         if isAvPlayable(url) {
             usingAv = true
             vlc.pause()
@@ -35,7 +41,11 @@ final class LivePlayer: ObservableObject {
 
     func pause() { if usingAv { av.player.pause() } else { vlc.pause() } }
 
-    func teardown() { av.teardown(); vlc.teardown() }
+    /// Un-pause the active engine without reloading (used when the preview comes
+    /// back after fullscreen).
+    func resume() { if usingAv { av.player.play() } else { vlc.resume() } }
+
+    func teardown() { loadedUrl = ""; av.teardown(); vlc.teardown() }
 }
 
 /// Renders whichever engine `LivePlayer` currently uses.
