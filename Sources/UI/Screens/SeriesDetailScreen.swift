@@ -43,6 +43,8 @@ struct SeriesDetailScreen: View {
                     }
                     if let o = info?.overview, !o.isEmpty { Text(o).font(.footnote).foregroundStyle(.white).lineLimit(8) }
 
+                    if let cast = info?.cast, !cast.isEmpty { CastStrip(cast: cast) }
+
                     if !seasons.isEmpty {
                         Menu {
                             ForEach(seasons, id: \.self) { s in Button(seasonLabel(s)) { season = s } }

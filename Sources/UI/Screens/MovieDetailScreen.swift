@@ -71,6 +71,11 @@ struct MovieDetailScreen: View {
                             if loading { ProgressView().tint(.hotRed) }
                             else if let o = info?.overview, !o.isEmpty { Text(o).foregroundStyle(.white) }
                             else { Text("No extra details found for this title.").font(.footnote).foregroundStyle(Color.textSecondary) }
+
+                            if let cast = info?.cast, !cast.isEmpty {
+                                Spacer().frame(height: 22)
+                                CastStrip(cast: cast)
+                            }
                         }
                         .padding(16)
                     }

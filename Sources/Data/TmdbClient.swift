@@ -18,7 +18,7 @@ enum TmdbClient {
         let year = extractYear(title)
         guard let id = await searchId(key: key, type: type, query: query, year: year, series: series) else { return nil }
 
-        guard let body = await Http.getString("https://api.themoviedb.org/3/\(type)/\(id)?api_key=\(key)&append_to_response=videos"),
+        guard let body = await Http.getString("https://api.themoviedb.org/3/\(type)/\(id)?api_key=\(key)&append_to_response=videos,credits"),
               let o = JSON.object(body) else { return nil }
 
         let date = o.optString(series ? "first_air_date" : "release_date")
@@ -30,6 +30,17 @@ enum TmdbClient {
                 .optString("key").nonBlank
         }
 
+        var cast: [CastMember] = []
+        if let people = o.optObject("credits")?.optArray("cast") {
+            cast = people.compactMap { $0 as? [String: Any] }.prefix(15).map { p in
+                CastMember(
+                    id: p.optInt("id"),
+                    name: p.optString("name"),
+                    character: p.optString("character"),
+                    photo: p.optString("profile_path").nonBlank.map { "\(img)w185\($0)" })
+            }
+        }
+
         let info = TmdbInfo(
             poster: o.optString("poster_path").nonBlank.map { "\(img)w500\($0)" },
             backdrop: o.optString("backdrop_path").nonBlank.map { "\(img)w780\($0)" },
@@ -37,7 +48,8 @@ enum TmdbClient {
             rating: o.optDouble("vote_average"),
             year: date.count >= 4 ? String(date.prefix(4)) : "",
             genres: genres,
-            trailerKey: trailer
+            trailerKey: trailer,
+            cast: cast
         )
         cache[cacheKey] = info
         return info

@@ -74,6 +74,15 @@ struct TmdbInfo {
     let year: String
     let genres: [String]
     let trailerKey: String?
+    var cast: [CastMember] = []
+}
+
+/// A single billed actor (from TMDB credits).
+struct CastMember: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let character: String
+    let photo: String?
 }
 
 struct EpgEntry: Hashable {
