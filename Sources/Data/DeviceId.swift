@@ -8,9 +8,15 @@ import UIKit
 /// stable per-install id so both are identical on every launch and match the
 /// Android scheme against the activation panel.
 ///
-/// Android used `ANDROID_ID`; on iOS we use `identifierForVendor`, persisting a
-/// random fallback UUID once if it is nil.
+/// The seed is persisted in the **Keychain**, which survives app uninstall and
+/// reinstall on the same iPhone — so a user who deletes and reinstalls keeps the
+/// SAME MAC & key (and therefore their activation). On first run the seed is taken
+/// from `identifierForVendor` (so existing installs keep their current MAC) and
+/// locked into the Keychain from then on.
 enum DeviceId {
+
+    private static let seedService = "app.hotsmarters.identity"
+    private static let seedAccount = "device_seed"
 
     static func mac() -> String { formatMac(hashHex(seed() + "|mac")) }
 
@@ -28,6 +34,19 @@ enum DeviceId {
     private static let fallbackKey = "hsu_identity_fallback"
 
     private static func seed() -> String {
+        // Keychain value persists across uninstall/reinstall → stable identity.
+        if let kc = Keychain.load(service: seedService, account: seedAccount), !kc.isEmpty {
+            return kc
+        }
+        // First run on this device (or first run of this version): pick a base and
+        // lock it into the Keychain. Prefer the existing IDFV so an already-installed
+        // user keeps the exact same MAC they activated with.
+        let base = baseSeed()
+        Keychain.save(service: seedService, account: seedAccount, base)
+        return base
+    }
+
+    private static func baseSeed() -> String {
         #if canImport(UIKit)
         if let idfv = UIDevice.current.identifierForVendor?.uuidString, !idfv.isEmpty {
             return idfv
