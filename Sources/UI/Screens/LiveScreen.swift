@@ -144,7 +144,7 @@ struct LiveScreen: View {
                     middlePane.frame(width: mode == .favorites ? 300 : 192)
                     Divider().background(Color.dividerColor)
                     // Preview + guide take all remaining width, so the video is bigger.
-                    rightPane.frame(maxWidth: .infinity)
+                    rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -197,6 +197,7 @@ struct LiveScreen: View {
                     ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed) { toggleFav() }
                     ctrlButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
                     if isXtream, cur?.archive == true { ctrlButton("clock.arrow.circlepath") { loadCatchup() } }
+                    if player.pipAvailable { ctrlButton("pip.enter") { player.startPiP() } }
                     ctrlButton("arrow.clockwise") { reloadPreview() }
                     ctrlButton("arrow.up.left.and.arrow.down.right") { fullscreen = true }
                 }
@@ -397,6 +398,7 @@ struct LiveScreen: View {
             if isXtream, cur?.archive == true {
                 fsIconButton("clock.arrow.circlepath") { loadCatchup() }
             }
+            if fsPlayer.pipAvailable { fsIconButton("pip.enter") { fsPlayer.startPiP() } }
             fsIconButton("arrow.clockwise") { reloadPreview() }
             fsIconButton("arrow.down.right.and.arrow.up.left") { fullscreen = false }
         }

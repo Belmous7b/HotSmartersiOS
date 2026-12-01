@@ -163,6 +163,26 @@ final class PlayerController: ObservableObject {
         if player.timeControlStatus == .playing { player.rate = r }
     }
 
+    // MARK: - Picture in Picture
+
+    private var pipController: AVPictureInPictureController?
+    @Published var pipSupported = AVPictureInPictureController.isPictureInPictureSupported()
+
+    /// Wire PiP to the player's layer (called by the video view once it exists).
+    func setupPip(layer: AVPlayerLayer) {
+        guard AVPictureInPictureController.isPictureInPictureSupported(), pipController == nil else { return }
+        let c = AVPictureInPictureController(playerLayer: layer)
+        c?.canStartPictureInPictureAutomaticallyFromInline = true
+        pipController = c
+    }
+
+    /// Start PiP now (used by the PiP button). Also keeps playing when the app
+    /// is then backgrounded.
+    func startPiP() {
+        guard let c = pipController else { return }
+        if c.isPictureInPicturePossible { c.startPictureInPicture() }
+    }
+
     func seek(toFraction f: Double) {
         guard durationMs > 0 else { return }
         player.seek(to: CMTime(value: Int64(Double(durationMs) * f), timescale: 1000))

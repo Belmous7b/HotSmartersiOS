@@ -65,6 +65,10 @@ final class LivePlayer: ObservableObject {
     /// back after fullscreen).
     func resume() { if usingAv { av.player.play() } else { vlc.resume() } }
 
+    /// PiP is only possible on the AVPlayer engine (VLC can't do iOS PiP).
+    var pipAvailable: Bool { usingAv && av.pipSupported }
+    func startPiP() { if usingAv { av.startPiP() } }
+
     func teardown() { loadedUrl = ""; isBuffering = false; av.teardown(); vlc.teardown() }
 }
 

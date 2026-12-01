@@ -15,14 +15,12 @@ struct VideoPlayerView: UIViewRepresentable {
     /// render the SAME player without reloading.
     var active: Bool = true
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
     func makeUIView(context: Context) -> PlayerLayerView {
         let v = PlayerLayerView()
         v.backgroundColor = .black
         v.playerLayer.videoGravity = gravity
         v.playerLayer.player = active ? controller.player : nil
-        context.coordinator.attachPip(to: v.playerLayer)
+        if active { controller.setupPip(layer: v.playerLayer) }
         return v
     }
 
@@ -30,16 +28,7 @@ struct VideoPlayerView: UIViewRepresentable {
         v.playerLayer.videoGravity = gravity
         let want = active ? controller.player : nil
         if v.playerLayer.player !== want { v.playerLayer.player = want }
-    }
-
-    final class Coordinator {
-        private var pip: AVPictureInPictureController?
-        func attachPip(to layer: AVPlayerLayer) {
-            guard AVPictureInPictureController.isPictureInPictureSupported(), pip == nil else { return }
-            let pip = AVPictureInPictureController(playerLayer: layer)
-            pip?.canStartPictureInPictureAutomaticallyFromInline = true   // auto-PiP when app backgrounds
-            self.pip = pip
-        }
+        if active { controller.setupPip(layer: v.playerLayer) }
     }
 }
 

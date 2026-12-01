@@ -108,6 +108,9 @@ struct AVPlayerScreen: View {
             Button(action: onBack) { topIcon("arrow.left") }
             Text(currentTitle).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
             Spacer()
+            if player.pipSupported {
+                Button { player.startPiP() } label: { topIcon("pip.enter") }
+            }
             audioMenu
             subtitleMenu
         }
