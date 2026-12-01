@@ -28,6 +28,7 @@ struct AVPlayerScreen: View {
     @State private var hideWork: DispatchWorkItem?
     @State private var scrub: Double = 0
     @State private var isScrubbing = false
+    @State private var subSize = Prefs.subtitleSize()
 
     init(url: String, title: String, resumeId: String = "", onBack: @escaping () -> Void) {
         self.url = url; self.title = title; self.resumeId = resumeId; self.onBack = onBack
@@ -55,7 +56,7 @@ struct AVPlayerScreen: View {
                 VStack {
                     Spacer()
                     Text(player.currentSubtitle)
-                        .font(.callout.bold()).foregroundStyle(.white)
+                        .font(.system(size: subSize, weight: .bold)).foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
                         .padding(.bottom, controlsVisible ? 92 : 40)
@@ -180,6 +181,13 @@ struct AVPlayerScreen: View {
                 Button("Español") { fetchSub("es") }
             }
             Menu(tr("Customize subtitles")) {
+                Menu(tr("Text size")) {
+                    ForEach([("Small", 14.0), ("Medium", 18.0), ("Large", 24.0), ("Extra Large", 30.0)], id: \.0) { name, size in
+                        Button { subSize = size; Prefs.setSubtitleSize(size) } label: {
+                            if subSize == size { Label(tr(name), systemImage: "checkmark") } else { Text(tr(name)) }
+                        }
+                    }
+                }
                 Button(tr("Delay +0.5s")) { player.shiftSubtitle(step: 1) }
                 Button(tr("Delay −0.5s")) { player.shiftSubtitle(step: -1) }
                 Button(tr("Reset timing")) { player.shiftSubtitle(step: 0) }

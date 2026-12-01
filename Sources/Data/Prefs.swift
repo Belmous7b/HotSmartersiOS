@@ -83,6 +83,10 @@ enum Prefs {
     static func subtitleLang() -> String { d.string(forKey: "sub_lang") ?? "" }
     static func setSubtitleLang(_ v: String) { d.set(v, forKey: "sub_lang") }
 
+    /// Downloaded-subtitle text size (points). Default 18 (Medium).
+    static func subtitleSize() -> Double { let v = d.double(forKey: "sub_size"); return v == 0 ? 18 : v }
+    static func setSubtitleSize(_ v: Double) { d.set(v, forKey: "sub_size") }
+
     /// "Fit" | "Fill" | "Stretch"
     static func videoFit() -> String { d.string(forKey: "video_fit") ?? "Fit" }
     static func setVideoFit(_ v: String) { d.set(v, forKey: "video_fit") }
