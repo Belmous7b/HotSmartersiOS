@@ -126,12 +126,14 @@ struct LiveScreen: View {
             .background(Color.darkSurface)
             if searchOpen { SearchField(query: $query).padding(.horizontal, 8).padding(.vertical, 4) }
 
-            // Three columns that all stay visible: categories (fixed) | channel
-            // names (flexible) | preview + guide (flexible).
+            // Channels/Folders: categories | channel list | preview+guide.
+            // Favorites has no categories, so it's a single channel column + preview.
             HStack(spacing: 0) {
-                leftPane.frame(width: 138)
-                Divider().background(Color.dividerColor)
-                middlePane.frame(width: 192)
+                if mode != .favorites {
+                    leftPane.frame(width: 138)
+                    Divider().background(Color.dividerColor)
+                }
+                middlePane.frame(width: mode == .favorites ? 300 : 192)
                 Divider().background(Color.dividerColor)
                 // Preview + guide take all remaining width, so the video is bigger.
                 rightPane.frame(maxWidth: .infinity)
