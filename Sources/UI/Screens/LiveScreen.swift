@@ -196,36 +196,47 @@ struct LiveScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.hotRed.opacity(0.55), lineWidth: 2))
             .padding(6)
 
-            epgPanel.frame(height: 140)
+            epgPanel   // fills the remaining height (no dead black space below)
         }
+        .frame(maxHeight: .infinity)
     }
 
     private var epgPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.hotRed).frame(width: 4, height: 15)
+                RoundedRectangle(cornerRadius: 2).fill(Color.hotRed).frame(width: 4, height: 16)
                 Text(tr("Program Guide")).font(.subheadline.bold()).foregroundStyle(.white)
+                Spacer()
+                if let c = cur { Text(c.name).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1) }
             }
             if !epg.isEmpty {
                 let nowItem = epg.first { $0.nowPlaying }
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
                         if let n = nowItem { epgNowCard(n) }
                         let upcoming = epg.filter { $0 != nowItem }
                         if !upcoming.isEmpty {
-                            Text(tr("UP NEXT")).font(.caption.bold()).foregroundStyle(Color.textSecondary).padding(.top, 12)
+                            Text(tr("UP NEXT")).font(.caption2.bold()).foregroundStyle(Color.textSecondary)
+                                .padding(.top, 14).padding(.bottom, 4)
                             ForEach(Array(upcoming.enumerated()), id: \.offset) { _, e in epgRow(e) }
                         }
                     }
+                    .padding(.bottom, 8)
                 }
+                .frame(maxHeight: .infinity)
             } else {
-                Text(!isXtream && repo.epgUrl == nil ? "No EPG source in this playlist." : "No EPG data for this channel.")
-                    .font(.footnote).foregroundStyle(Color.textSecondary)
+                VStack(spacing: 10) {
+                    Spacer()
+                    Image(systemName: "tv").font(.largeTitle).foregroundStyle(Color.textSecondary.opacity(0.4))
+                    Text(!isXtream && repo.epgUrl == nil ? tr("No EPG source in this playlist.") : tr("No EPG data for this channel."))
+                        .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Spacer()
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glass(cornerRadius: 0, alpha: 0.5, border: false)
     }
 
@@ -244,14 +255,16 @@ struct LiveScreen: View {
     }
 
     private func epgRow(_ e: EpgEntry) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text(e.start).font(.caption.bold()).foregroundStyle(Color.hotRed.opacity(0.9)).frame(width: 46, alignment: .leading)
+        HStack(alignment: .top, spacing: 12) {
+            Text(e.start).font(.caption.bold().monospacedDigit()).foregroundStyle(Color.hotRed.opacity(0.9)).frame(width: 44, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.title).font(.footnote).foregroundStyle(.white).lineLimit(2)
+                Text(e.title).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                 if !e.description.isEmpty { Text(e.description).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1) }
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 9)
+        .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
 
     private var catchupDialog: some View {
