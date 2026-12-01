@@ -40,7 +40,7 @@ final class LivePlayer: ObservableObject {
             }
         }
         // If an HLS live stream fails on AVPlayer, drop back to VLC (.ts).
-        av.onFailed = { [weak self] in self?.fallbackToVlc() }
+        av.onFailed = { [weak self] in Task { @MainActor in self?.fallbackToVlc() } }
     }
 
     /// Error state of the active engine (AVPlayer auto-reconnects, so only VLC
