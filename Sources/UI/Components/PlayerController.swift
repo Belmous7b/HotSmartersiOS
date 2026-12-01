@@ -135,8 +135,12 @@ final class PlayerController: ObservableObject {
         }
     }
 
+    /// Called when the item fails to load after all retries (lets the live player
+    /// fall back from a broken HLS stream to VLC).
+    var onFailed: () -> Void = {}
+
     private func retry() {
-        guard retries < 5 else { return }
+        guard retries < 3 else { onFailed(); return }
         retries += 1
         let pos = resumeId.isEmpty ? 0 : positionMs // live → live edge
         guard let u = URL(string: currentUrl) else { return }

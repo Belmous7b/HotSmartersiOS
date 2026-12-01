@@ -24,6 +24,10 @@ final class LivePlayer: ObservableObject {
     private var bag = Set<AnyCancellable>()
     private var avStatusObserver: NSKeyValueObservation?
 
+    /// Per-host memo of whether the Xtream panel serves playable HLS for live, so we
+    /// probe only once per playlist (not per channel).
+    private static var hlsSupport: [String: Bool] = [:]
+
     init() {
         // Clear the spinner only when the engine is *actually rendering*:
         // VLC publishes isPlaying on its .playing state; AVPlayer sets isPlaying
@@ -35,20 +39,48 @@ final class LivePlayer: ObservableObject {
                 Task { @MainActor in self?.isBuffering = false }
             }
         }
+        // If an HLS live stream fails on AVPlayer, drop back to VLC (.ts).
+        av.onFailed = { [weak self] in self?.fallbackToVlc() }
     }
 
     /// Error state of the active engine (AVPlayer auto-reconnects, so only VLC
     /// surfaces a hard error to the UI).
     var isError: Bool { usingAv ? false : vlc.isError }
 
-    /// `force: false` is a no-op when the exact same stream is already loaded — so
-    /// switching between channels that share a source (common in the demo) is
-    /// instant, with no reload/black flash. `force: true` always reloads (refresh).
+    /// Loads a live stream, preferring **HLS on AVPlayer** (so PiP works) and
+    /// falling back to **VLC** for `.ts`-only panels. `force: false` is a no-op when
+    /// the same stream is already loaded (instant re-select); `force: true` reloads.
     func load(url: String, force: Bool = false) {
         guard force || url != loadedUrl else { return }
         loadedUrl = url
         isBuffering = true
-        if isAvPlayable(url) {
+
+        // Already AVPlayer-friendly (HLS/MP4, e.g. an M3U playlist) → AVPlayer.
+        if isAvPlayable(url) { applyEngine(url: url, useAv: true); return }
+
+        // Xtream `.ts`: try its `.m3u8` variant on AVPlayer when the panel supports
+        // HLS (enables PiP); otherwise VLC. Probe once per host, then reuse.
+        let hls = Self.hlsVariant(url)
+        guard hls != url else { applyEngine(url: url, useAv: false); return }   // no .ts to swap → VLC
+
+        let host = Self.hostKey(url)
+        if let supported = Self.hlsSupport[host] {
+            applyEngine(url: supported ? hls : url, useAv: supported)
+            return
+        }
+        // First live channel on this host: probe HLS (spinner covers the ~1 request).
+        Task { [weak self] in
+            let ok = await Self.probeHls(hls)
+            Self.hlsSupport[host] = ok
+            await MainActor.run {
+                guard let self, self.loadedUrl == url else { return }   // channel changed meanwhile
+                self.applyEngine(url: ok ? hls : url, useAv: ok)
+            }
+        }
+    }
+
+    private func applyEngine(url: String, useAv: Bool) {
+        if useAv {
             usingAv = true
             vlc.pause()
             av.load(url: url)
@@ -57,6 +89,31 @@ final class LivePlayer: ObservableObject {
             av.player.pause()
             vlc.load(url: url)
         }
+    }
+
+    /// AVPlayer HLS failed → remember this host can't HLS and play the `.ts` on VLC.
+    private func fallbackToVlc() {
+        guard usingAv, !loadedUrl.isEmpty else { return }
+        Self.hlsSupport[Self.hostKey(loadedUrl)] = false
+        applyEngine(url: loadedUrl, useAv: false)   // loadedUrl is the original .ts
+    }
+
+    // MARK: HLS helpers
+
+    /// `…/id.ts` → `…/id.m3u8`; anything else is returned unchanged.
+    static func hlsVariant(_ url: String) -> String {
+        url.hasSuffix(".ts") ? String(url.dropLast(3)) + ".m3u8" : url
+    }
+
+    static func hostKey(_ url: String) -> String {
+        guard let c = URLComponents(string: url) else { return url }
+        return "\(c.scheme ?? "")://\(c.host ?? "")\(c.port.map { ":\($0)" } ?? "")"
+    }
+
+    /// True if the HLS URL returns a real playlist (so AVPlayer can play it).
+    static func probeHls(_ url: String) async -> Bool {
+        guard let body = await Http.getString(url) else { return false }
+        return body.contains("#EXTM3U")
     }
 
     func pause() { if usingAv { av.player.pause() } else { vlc.pause() } }
