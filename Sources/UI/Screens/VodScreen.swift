@@ -103,10 +103,10 @@ struct VodScreen: View {
                 EmptyStateView(tr("Nothing here."))
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 14)], alignment: .leading, spacing: 16) {
                         ForEach(list) { item in PosterCard(item: item) { onClick(item) } }
                     }
-                    .padding(12)
+                    .padding(14)
                 }
             }
         }

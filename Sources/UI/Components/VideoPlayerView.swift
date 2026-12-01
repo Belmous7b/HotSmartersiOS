@@ -17,7 +17,10 @@ struct VideoPlayerView: UIViewControllerRepresentable {
         vc.player = active ? controller.player : nil
         vc.showsPlaybackControls = showControls
         vc.videoGravity = gravity
-        vc.allowsPictureInPicturePlayback = false
+        // Picture-in-Picture: keep playing in a floating window when the user
+        // leaves the app (auto-starts on background) — MP4/HLS only (AVPlayer).
+        vc.allowsPictureInPicturePlayback = true
+        vc.canStartPictureInPictureAutomaticallyFromInline = true
         vc.view.backgroundColor = .black
         return vc
     }

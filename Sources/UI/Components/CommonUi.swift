@@ -31,34 +31,38 @@ struct PosterCard: View {
 
     var body: some View {
         Button(action: onTap) {
-            ZStack(alignment: .bottomLeading) {
-                RemoteImage(url: item.poster, contentMode: .fill) {
-                    ZStack {
-                        Color.darkSurface2
-                        Text(String(item.name.prefix(1)).uppercased())
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.textSecondary)
+            // A fixed 2:3 cell (Color.clear defines the shape) with the poster
+            // filled + clipped inside — so EVERY card is the same size regardless of
+            // the image's real dimensions (landscape covers get cropped, not stretched).
+            Color.clear
+                .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                .overlay(
+                    RemoteImage(url: item.poster, contentMode: .fill) {
+                        ZStack {
+                            Color.darkSurface2
+                            Image(systemName: "film")
+                                .font(.title)
+                                .foregroundStyle(Color.textSecondary.opacity(0.5))
+                        }
                     }
+                )
+                .overlay(
+                    LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom)
+                        .allowsHitTesting(false)
+                )
+                .overlay(alignment: .bottomLeading) {
+                    Text(item.name)
+                        .lineLimit(2)
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 6)
                 }
-                .aspectRatio(0.66, contentMode: .fill)
-                .frame(maxWidth: .infinity)
-                .clipped()
-
-                LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom)
-                    .allowsHitTesting(false)
-
-                Text(item.name)
-                    .lineLimit(2)
-                    .font(.caption)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 6)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.hotRed, lineWidth: pressed ? 3 : 0)
-            )
-            .scaleEffect(pressed ? 1.06 : 1)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.hotRed, lineWidth: pressed ? 3 : 0)
+                )
+                .scaleEffect(pressed ? 1.06 : 1)
         }
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.12), value: pressed)

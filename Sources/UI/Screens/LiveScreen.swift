@@ -109,6 +109,7 @@ struct LiveScreen: View {
         .appDialog(isPresented: $showCatchup) { catchupDialog }
         .task { setup() }
         .onChange(of: cur?.id) { _ in loadEpgAndPreview() }
+        .onChange(of: refreshTick) { _ in reloadFavs() }   // favorite dialog path
         .onDisappear { player.teardown() }
     }
 
@@ -429,7 +430,7 @@ struct LiveScreen: View {
                 }
             }
             .frame(width: 178)
-            .background(Color.darkSurface.opacity(0.4))
+            .background(Color.darkSurface.opacity(0.28))
 
             Divider().background(Color.dividerColor)
 
@@ -451,8 +452,8 @@ struct LiveScreen: View {
             .frame(width: 320)
         }
         .frame(maxHeight: .infinity)
-        // ~50% transparent so the live video stays visible behind the drawer.
-        .background(Color.darkBg.opacity(0.5))
+        // ~30% opaque so the live video stays clearly visible behind the drawer.
+        .background(Color.darkBg.opacity(0.3))
         .overlay(Rectangle().frame(width: 1).foregroundStyle(Color.dividerColor), alignment: .trailing)
         .ignoresSafeArea(edges: .bottom)
     }
@@ -644,7 +645,15 @@ struct LiveScreen: View {
         guard let c = cur else { return }
         if curIsFav { FavoritesStore.removeFrom(FavoritesStore.defaultFolderId, .live, c.id) }
         else { FavoritesStore.addTo(FavoritesStore.defaultFolderId, FavItem(folderId: FavoritesStore.defaultFolderId, kind: .live, streamId: c.id, name: c.name, poster: c.logo, url: c.url, group: c.group)) }
+        reloadFavs()
         refreshTick += 1
+    }
+
+    /// Re-read favorites/folders so the Favorites tab updates instantly after a
+    /// favorite/unfavorite (no need to leave and come back).
+    private func reloadFavs() {
+        favLive = FavoritesStore.items().filter { $0.kind == .live }
+        folders = FavoritesStore.folders()
     }
 
     private func loadCatchup() {
