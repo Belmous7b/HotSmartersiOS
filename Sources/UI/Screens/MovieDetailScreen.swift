@@ -20,7 +20,7 @@ struct MovieDetailScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ZStack(alignment: .bottom) {
-                            RemoteImage(url: info?.backdrop ?? info?.poster ?? item.poster, contentMode: .fill) { Color.darkSurface2 }
+                            RemoteImage(url: info?.backdrop ?? info?.poster ?? item.poster, contentMode: .fill, maxPixel: 1200) { Color.darkSurface2 }
                                 .frame(height: 260).frame(maxWidth: .infinity).clipped()
                             LinearGradient(colors: [.clear, .darkBg.opacity(0.35), .darkBg], startPoint: .top, endPoint: .bottom)
                                 .frame(height: 260)

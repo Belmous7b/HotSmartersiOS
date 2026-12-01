@@ -32,7 +32,7 @@ struct SeriesDetailScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let img = info?.backdrop ?? info?.poster {
-                        RemoteImage(url: img, contentMode: .fill) { Color.darkSurface2 }
+                        RemoteImage(url: img, contentMode: .fill, maxPixel: 1200) { Color.darkSurface2 }
                             .aspectRatio(16.0/9.0, contentMode: .fill).frame(maxWidth: .infinity).frame(height: 200).clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }

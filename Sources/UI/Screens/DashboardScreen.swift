@@ -68,7 +68,7 @@ struct DashboardContent: View {
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             let bg = featuredInfo?.backdrop ?? featuredInfo?.poster ?? featured?.poster
-            RemoteImage(url: bg, contentMode: .fill) { LinearGradient.brandPanel }
+            RemoteImage(url: bg, contentMode: .fill, maxPixel: 1400) { LinearGradient.brandPanel }
                 .frame(height: 210).frame(maxWidth: .infinity).clipped()
             LinearGradient(colors: [.clear, .darkBg], startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.darkBg.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)

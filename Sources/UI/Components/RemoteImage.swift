@@ -10,10 +10,20 @@ final class ImageMemoryCache {
     static let shared = ImageMemoryCache()
     let cache = NSCache<NSString, UIImage>()
     private init() {
-        cache.countLimit = 500
-        cache.totalCostLimit = 96 * 1024 * 1024   // ~96 MB of decoded pixels
+        cache.countLimit = 800
+        cache.totalCostLimit = 160 * 1024 * 1024   // ~160 MB of decoded pixels
     }
 }
+
+/// Image-only URLSession: more parallel connections (load many covers at once) and
+/// cache-first so already-fetched covers come back instantly.
+private let imageSession: URLSession = {
+    let cfg = URLSessionConfiguration.default
+    cfg.httpMaximumConnectionsPerHost = 12
+    cfg.requestCachePolicy = .returnCacheDataElseLoad
+    cfg.urlCache = URLCache.shared
+    return URLSession(configuration: cfg)
+}()
 
 @MainActor
 final class RemoteImageModel: ObservableObject {
@@ -41,7 +51,7 @@ final class RemoteImageModel: ObservableObject {
     nonisolated static func fetch(url: URL, targetPixels: CGFloat) async -> UIImage? {
         var req = URLRequest(url: url)
         req.setValue(Http.userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: req) else { return nil }
+        guard let (data, _) = try? await imageSession.data(for: req) else { return nil }
         return downsample(data, maxDim: targetPixels) ?? UIImage(data: data)
     }
 
