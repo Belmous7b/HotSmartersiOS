@@ -56,6 +56,10 @@ struct LiveScreen: View {
         }
     }
 
+    /// Folders the user actually created (excludes the built-in Favorites folder),
+    /// so Favorites never shows up as a folder in the Folders tab.
+    private var customFolders: [FavFolder] { folders.filter { $0.id != FavoritesStore.defaultFolderId } }
+
     private func isLockedChannel(_ ch: LiveChannel) -> Bool {
         let gid = ch.group?.nonBlank ?? ""
         guard !gid.isEmpty else { return false }
@@ -126,17 +130,21 @@ struct LiveScreen: View {
             .background(Color.darkSurface)
             if searchOpen { SearchField(query: $query).padding(.horizontal, 8).padding(.vertical, 4) }
 
-            // Channels/Folders: categories | channel list | preview+guide.
-            // Favorites has no categories, so it's a single channel column + preview.
-            HStack(spacing: 0) {
-                if mode != .favorites {
-                    leftPane.frame(width: 138)
+            if mode == .folders && customFolders.isEmpty {
+                EmptyStateView(tr("You don't have a folder yet."))
+            } else {
+                // Channels/Folders: categories | channel list | preview+guide.
+                // Favorites has no categories, so it's a single channel column + preview.
+                HStack(spacing: 0) {
+                    if mode != .favorites {
+                        leftPane.frame(width: 138)
+                        Divider().background(Color.dividerColor)
+                    }
+                    middlePane.frame(width: mode == .favorites ? 300 : 192)
                     Divider().background(Color.dividerColor)
+                    // Preview + guide take all remaining width, so the video is bigger.
+                    rightPane.frame(maxWidth: .infinity)
                 }
-                middlePane.frame(width: mode == .favorites ? 300 : 192)
-                Divider().background(Color.dividerColor)
-                // Preview + guide take all remaining width, so the video is bigger.
-                rightPane.frame(maxWidth: .infinity)
             }
         }
     }
@@ -153,7 +161,7 @@ struct LiveScreen: View {
                         }
                     }
                 case .folders:
-                    ForEach(folders) { f in menuRow(f.name, selectedFolder == f.id) { selectedFolder = f.id } }
+                    ForEach(customFolders) { f in menuRow(f.name, selectedFolder == f.id) { selectedFolder = f.id } }
                 case .favorites:
                     Text("Favorites").font(.caption).foregroundStyle(Color.textSecondary).padding()
                 }
@@ -621,7 +629,7 @@ struct LiveScreen: View {
     private func setup() {
         folders = FavoritesStore.folders()
         favLive = FavoritesStore.items().filter { $0.kind == .live }
-        if mode == .folders && selectedFolder == nil { selectedFolder = folders.first?.id }
+        if mode == .folders && selectedFolder == nil { selectedFolder = customFolders.first?.id }
         if cur == nil {
             // Resume the last-watched live channel for this playlist, else the first.
             let lastLive = HistoryStore.recent().first { $0.kind == .live }
