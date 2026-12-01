@@ -151,9 +151,17 @@ final class PlayerController: ObservableObject {
 
     // MARK: - Transport
 
+    @Published var rate: Float = 1.0
+
     func togglePlayPause() {
         if player.timeControlStatus == .playing { player.pause(); isPlaying = false }
-        else { player.play(); isPlaying = true }
+        else { player.play(); if rate != 1 { player.rate = rate }; isPlaying = true }
+    }
+
+    /// Set playback speed (applied immediately when playing).
+    func setRate(_ r: Float) {
+        rate = r
+        if player.timeControlStatus == .playing { player.rate = r }
     }
 
     func seek(toFraction f: Double) {

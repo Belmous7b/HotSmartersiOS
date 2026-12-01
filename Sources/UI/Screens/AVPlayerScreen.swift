@@ -1,10 +1,11 @@
 import SwiftUI
 import AVKit
 
-/// VOD player on **AVPlayer** (native AVKit controls) for MP4 / HLS titles —
-/// AVPlayer decodes fragmented MP4 and HLS instantly, where VLC can stall. Used
-/// for movies/series whose URL `isAvPlayable`; `.mkv`/`.avi`/`.ts` keep using the
-/// VLC `PlayerScreen`.
+/// VOD player on **AVPlayer** for MP4 / HLS titles (AVPlayer decodes fragmented
+/// MP4 and HLS instantly, where VLC can stall). Uses a CUSTOM auto-hiding control
+/// bar (not the native AVKit controls) so it matches the VLC player: a single back
+/// button, play/pause, ±10, scrubber, and audio-track / subtitle / customize-subtitle
+/// / speed menus. `.mkv`/`.avi`/`.ts` keep using the VLC `PlayerScreen`.
 struct AVPlayerScreen: View {
     let url: String
     let title: String
@@ -21,6 +22,12 @@ struct AVPlayerScreen: View {
     @State private var currentTitle: String
     @State private var currentResume: String
     @State private var nearEnd = false
+    @State private var subStatus: String?
+
+    @State private var controlsVisible = true
+    @State private var hideWork: DispatchWorkItem?
+    @State private var scrub: Double = 0
+    @State private var isScrubbing = false
 
     init(url: String, title: String, resumeId: String = "", onBack: @escaping () -> Void) {
         self.url = url; self.title = title; self.resumeId = resumeId; self.onBack = onBack
@@ -32,10 +39,16 @@ struct AVPlayerScreen: View {
     private var hasNext: Bool { isSeries && qIndex < queue.count - 1 }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack {
             Color.black.ignoresSafeArea()
-            VideoPlayerView(controller: player, showControls: true,
+            VideoPlayerView(controller: player, showControls: false,
                             gravity: gravityForFit(Prefs.videoFit()))
+                .ignoresSafeArea()
+
+            // Transparent tap-catcher above the video, below the buttons.
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { toggleControls() }
                 .ignoresSafeArea()
 
             if !player.currentSubtitle.isEmpty {
@@ -45,31 +58,14 @@ struct AVPlayerScreen: View {
                         .font(.callout.bold()).foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-                        .padding(.bottom, 80)
+                        .padding(.bottom, controlsVisible ? 92 : 40)
                 }
+                .allowsHitTesting(false)
             }
 
-            Button(action: onBack) {
-                Image(systemName: "arrow.left").font(.title3).foregroundStyle(.white)
-                    .frame(width: 42, height: 42).background(Color.black.opacity(0.45), in: Circle())
-            }
-            .padding(16)
+            if controlsVisible { controlsOverlay.transition(.opacity) }
 
-            if nearEnd && hasNext {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        Button(action: goNext) {
-                            Label("Next episode", systemImage: "forward.end.fill")
-                                .fontWeight(.bold).foregroundStyle(.white)
-                                .padding(.horizontal, 20).padding(.vertical, 11)
-                                .background(Color.hotRed).clipShape(Capsule())
-                        }
-                        .padding(.trailing, 24).padding(.bottom, 70)
-                    }
-                }
-            }
+            if nearEnd && hasNext { nextEpisodeButton }
         }
         .onAppear {
             let q = repo.playQueue
@@ -80,8 +76,158 @@ struct AVPlayerScreen: View {
             player.onEnded = { if Prefs.autoPlayNext() { goNext() } }
             player.onProgress = { pos, dur in nearEnd = hasNext && dur > 0 && pos >= dur - 120_000 }
             player.load(url: currentUrl, resumeId: currentResume)
+            flashControls()
+        }
+        .onChange(of: player.positionMs) { pos in
+            if !isScrubbing, player.durationMs > 0 { scrub = Double(pos) / Double(player.durationMs) }
         }
         .onDisappear { player.teardown() }
+    }
+
+    // MARK: - Controls
+
+    private var controlsOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.25).ignoresSafeArea().allowsHitTesting(false)
+            VStack {
+                topBar
+                Spacer()
+                bottomBar
+            }
+            HStack(spacing: 48) {
+                ctrlCircle("gobackward.10") { player.skip(-10); flashControls() }
+                ctrlCircle(player.isPlaying ? "pause.fill" : "play.fill", big: true) { player.togglePlayPause(); flashControls() }
+                ctrlCircle("goforward.10") { player.skip(10); flashControls() }
+            }
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            Button(action: onBack) { topIcon("arrow.left") }
+            Text(currentTitle).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+            Spacer()
+            audioMenu
+            subtitleMenu
+        }
+        .padding(16)
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 4) {
+            if let subStatus {
+                Text(subStatus).font(.caption).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Color.black.opacity(0.55), in: Capsule())
+            }
+            HStack(spacing: 12) {
+                Text(fmt(player.positionMs)).font(.caption.monospacedDigit()).foregroundStyle(.white)
+                Slider(value: $scrub, in: 0...1) { editing in
+                    isScrubbing = editing
+                    if !editing { player.seek(toFraction: scrub) }
+                    flashControls()
+                }
+                .tint(.hotRed)
+                Text(fmt(player.durationMs)).font(.caption.monospacedDigit()).foregroundStyle(.white)
+                speedMenu
+            }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 16)
+    }
+
+    private func ctrlCircle(_ system: String, big: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: system).font(.system(size: big ? 30 : 22)).foregroundStyle(.white)
+                .frame(width: big ? 68 : 54, height: big ? 68 : 54)
+                .background(Color.black.opacity(0.4), in: Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func topIcon(_ system: String) -> some View {
+        Image(systemName: system).font(.title3).foregroundStyle(.white)
+            .frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
+    }
+
+    private var audioMenu: some View {
+        Menu {
+            if player.audioOptions.isEmpty { Text("Single audio track") }
+            else {
+                ForEach(player.audioOptions, id: \.self) { opt in
+                    Button { player.selectAudio(opt) } label: {
+                        if opt == player.selectedAudio() { Label(opt.displayName, systemImage: "checkmark") } else { Text(opt.displayName) }
+                    }
+                }
+            }
+        } label: { topIcon("waveform") }
+    }
+
+    private var subtitleMenu: some View {
+        Menu {
+            Button { player.selectSubtitle(nil) } label: {
+                if player.selectedSubtitle() == nil { Label(tr("Off"), systemImage: "checkmark") } else { Text(tr("Off")) }
+            }
+            ForEach(player.subtitleOptions, id: \.self) { opt in
+                Button { player.selectSubtitle(opt) } label: {
+                    if opt == player.selectedSubtitle() { Label(opt.displayName, systemImage: "checkmark") } else { Text(opt.displayName) }
+                }
+            }
+            Divider()
+            Menu(tr("Download subtitles")) {
+                Button("English") { fetchSub("en") }
+                Button("Français") { fetchSub("fr") }
+                Button("العربية") { fetchSub("ar") }
+                Button("Español") { fetchSub("es") }
+            }
+            Menu(tr("Customize subtitles")) {
+                Button(tr("Delay +0.5s")) { player.shiftSubtitle(step: 1) }
+                Button(tr("Delay −0.5s")) { player.shiftSubtitle(step: -1) }
+                Button(tr("Reset timing")) { player.shiftSubtitle(step: 0) }
+            }
+        } label: { topIcon("captions.bubble") }
+    }
+
+    private var speedMenu: some View {
+        Menu {
+            ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { r in
+                Button { player.setRate(Float(r)) } label: {
+                    if player.rate == Float(r) { Label(r == 1.0 ? tr("Normal") : "\(speedLabel(r))×", systemImage: "checkmark") }
+                    else { Text(r == 1.0 ? tr("Normal") : "\(speedLabel(r))×") }
+                }
+            }
+        } label: {
+            Image(systemName: "speedometer").font(.title3).foregroundStyle(.white)
+                .frame(width: 40, height: 40).background(Color.black.opacity(0.4), in: Circle())
+        }
+    }
+
+    private var nextEpisodeButton: some View {
+        VStack {
+            Spacer()
+            HStack {
+                Spacer()
+                Button(action: goNext) {
+                    Label("Next episode", systemImage: "forward.end.fill").fontWeight(.bold).foregroundStyle(.white)
+                        .padding(.horizontal, 20).padding(.vertical, 11).background(Color.hotRed).clipShape(Capsule())
+                }
+                .padding(.trailing, 24).padding(.bottom, 70)
+            }
+        }
+    }
+
+    // MARK: - Behaviour
+
+    private func toggleControls() {
+        if controlsVisible { hideWork?.cancel(); withAnimation { controlsVisible = false } }
+        else { flashControls() }
+    }
+
+    private func flashControls() {
+        withAnimation { controlsVisible = true }
+        hideWork?.cancel()
+        let w = DispatchWorkItem { withAnimation { controlsVisible = false } }
+        hideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
 
     private func goNext() {
@@ -92,5 +238,29 @@ struct AVPlayerScreen: View {
         nearEnd = false
         HistoryStore.record(HistoryItem(kind: .series, streamId: n.id, name: n.title, poster: nil, url: n.url, group: nil))
         player.load(url: n.url, resumeId: n.id)
+        flashControls()
+    }
+
+    private func fetchSub(_ lang: String) {
+        subStatus = "Searching subtitles…"
+        Task {
+            if let link = await OpenSubtitlesClient.fetch(title: currentTitle, lang: lang),
+               let srt = await Http.getString(link) {
+                player.applyExternalSrt(srt)
+                subStatus = "Subtitles loaded."
+            } else {
+                subStatus = "No subtitles found."
+            }
+        }
+    }
+
+    private func fmt(_ ms: Int64) -> String {
+        let s = max(ms, 0) / 1000
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+    }
+
+    private func speedLabel(_ r: Double) -> String {
+        r == r.rounded() ? String(Int(r)) : String(format: "%g", r)
     }
 }
