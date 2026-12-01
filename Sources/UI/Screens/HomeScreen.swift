@@ -1,84 +1,88 @@
 import SwiftUI
 
-/// Tabbed Live / Movies / Series with a left navigation rail. Mirrors Android `HomeScreen`.
+/// The one main screen: a single shared `SideRail` on the left and the selected
+/// section (Home / Live / Movies / Series) on the right. Switching sections just
+/// swaps the content in place — same bar everywhere, never a new page.
 struct HomeScreen: View {
-    var startTab: Int = 0
+    var start: MainTab = .home
     @EnvironmentObject var router: Router
     @EnvironmentObject var repo: ContentRepository
-    @State private var tab: Int
+    @EnvironmentObject var activation: ActivationStore
+    @State private var tab: MainTab
 
-    init(startTab: Int = 0) {
-        self.startTab = startTab
-        _tab = State(initialValue: startTab)
+    @State private var showSupport = false
+    @State private var showNotifs = false
+    @State private var unread = 0
+
+    private var notifications: [PanelNotification] { activation.current?.notifications ?? [] }
+
+    init(start: MainTab = .home) {
+        self.start = start
+        _tab = State(initialValue: start)
     }
 
     var body: some View {
         HStack(spacing: 0) {
-            rail
+            SideRail(
+                selected: tab, unread: unread,
+                onHome: { tab = .home },
+                onLive: { tab = .live },
+                onMovies: { tab = .movies },
+                onSeries: { tab = .series },
+                onWatchLater: { router.push(.watchLater) },
+                onPlaylist: { router.reset(to: .playlists) },
+                onSupport: { showSupport = true },
+                onAlerts: { showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0 }
+            )
             VStack(spacing: 0) {
                 if demoActive { DemoBanner() }
-                ZStack {
-                    switch tab {
-                    case 0:
-                        LiveScreen(onFullscreenPlay: { url, title in router.push(.player(url: url, title: title, resumeId: "")) })
-                    case 1:
-                        VodScreen(items: repo.movies, categories: repo.movieCategories, unitLabel: "movies") { item in
-                            repo.detailItem = item; router.push(.movieDetail)
-                        }
-                    default:
-                        VodScreen(items: repo.series, categories: repo.seriesCategories, unitLabel: "series") { item in
-                            if !item.url.isEmpty {
-                                HistoryStore.record(HistoryItem(kind: .series, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
-                                router.push(.player(url: item.url, title: item.name, resumeId: item.id))
-                            } else {
-                                router.push(.series(id: item.id, title: item.name))
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // Keep the search row / headers clear of the very top edge.
-                .padding(.top, 8)
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.top, tab == .home ? 0 : 8)
             }
         }
         .background(Color.darkBg)
+        .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
+        .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
+        .task { unread = NotificationStore.unreadCount(notifications) }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch tab {
+        case .home:
+            DashboardContent(
+                onSearch: { router.push(.search) },
+                onAccount: { router.push(.account) },
+                onSettings: { router.push(.settings) },
+                onPlay: { url, title, resumeId in router.push(.player(url: url, title: title, resumeId: resumeId)) },
+                onOpenMovie: { item in repo.detailItem = item; router.push(.movieDetail) }
+            )
+        case .live:
+            LiveScreen(onFullscreenPlay: { url, title in router.push(.player(url: url, title: title, resumeId: "")) })
+        case .movies:
+            VodScreen(items: repo.movies, categories: repo.movieCategories, unitLabel: "movies") { item in
+                repo.detailItem = item; router.push(.movieDetail)
+            }
+        case .series:
+            VodScreen(items: repo.series, categories: repo.seriesCategories, unitLabel: "series") { item in
+                if !item.url.isEmpty {
+                    HistoryStore.record(HistoryItem(kind: .series, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
+                    router.push(.player(url: item.url, title: item.name, resumeId: item.id))
+                } else {
+                    router.push(.series(id: item.id, title: item.name))
+                }
+            }
+        }
     }
 
     private var demoActive: Bool {
         if repo.isBuiltInDemo { return false }   // intentional Demo — no warning banner
         switch tab {
-        case 0: return repo.demoLive
-        case 1: return repo.demoMovies
-        default: return repo.demoSeries
+        case .live: return repo.demoLive
+        case .movies: return repo.demoMovies
+        case .series: return repo.demoSeries
+        case .home: return false   // dashboard shows its own banner
         }
-    }
-
-    private var rail: some View {
-        VStack(spacing: 6) {
-            Spacer()
-            railItem("house.fill", tr("Home"), false) { router.path = [.dashboard] }
-            railItem("tv.fill", tr("Live TV"), tab == 0) { tab = 0 }
-            railItem("film.fill", tr("Movies"), tab == 1) { tab = 1 }
-            railItem("rectangle.stack.fill", tr("Series"), tab == 2) { tab = 2 }
-            railItem("arrow.left.arrow.right", tr("Switch"), false) { router.reset(to: .playlists) }
-            Spacer()
-        }
-        .frame(width: 92)
-        .padding(.vertical, 10)
-    }
-
-    private func railItem(_ system: String, _ label: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: system).foregroundStyle(selected ? .white : Color.textSecondary)
-                Text(label).font(.caption2).foregroundStyle(selected ? .white : Color.textSecondary)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background(selected ? Color.hotRed : .clear)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 8)
     }
 }
 

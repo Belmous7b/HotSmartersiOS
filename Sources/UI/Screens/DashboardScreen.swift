@@ -1,17 +1,12 @@
 import SwiftUI
 
-/// The home hub: left rail + featured hero + Continue Watching + Latest added.
-/// Mirrors Android `DashboardScreen` (Sport tile hidden, kept in nav).
-struct DashboardScreen: View {
-    let onLive: () -> Void
-    let onMovies: () -> Void
-    let onSeries: () -> Void
+/// The home hub CONTENT (featured hero + Continue Watching + Latest added). It has
+/// no navigation rail of its own — it's hosted by `HomeScreen`, which supplies the
+/// single shared `SideRail`, so Home / Live / Movies / Series all share one bar.
+struct DashboardContent: View {
     let onSearch: () -> Void
-    let onSwitchPlaylist: () -> Void
     let onAccount: () -> Void
     let onSettings: () -> Void
-    let onSpeedTest: () -> Void
-    let onWatchLater: () -> Void
     let onPlay: (String, String, String) -> Void
     let onOpenMovie: (VodItem) -> Void
 
@@ -21,11 +16,6 @@ struct DashboardScreen: View {
     @State private var continueItems: [(item: HistoryItem, progress: Double)] = []
     @State private var featured: VodItem?
     @State private var featuredInfo: TmdbInfo?
-    @State private var showSupport = false
-    @State private var showNotifs = false
-    @State private var unread = 0
-
-    private var notifications: [PanelNotification] { activation.current?.notifications ?? [] }
 
     private var newVod: [VodItem] {
         let withPoster = repo.movies.filter { !($0.poster ?? "").isEmpty }
@@ -33,90 +23,46 @@ struct DashboardScreen: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            leftRail
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    hero
-                    if !repo.isBuiltInDemo && (repo.demoLive || repo.demoMovies || repo.demoSeries) {
-                        DemoBanner()
-                    }
-                    if !continueItems.isEmpty {
-                        section(tr("Continue Watching")) {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(continueItems, id: \.item.id) { entry in
-                                        continueCard(entry.item, entry.progress)
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-                    }
-                    section(tr("Latest added")) {
-                        if newVod.isEmpty {
-                            Text(tr("Connect a playlist to see movies.")).font(.footnote)
-                                .foregroundStyle(Color.textSecondary).padding(.leading, 16)
-                        } else {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(newVod) { item in newVodCard(item) }
-                                }
-                                .padding(.horizontal, 16)
-                            }
-                        }
-                    }
-                    Spacer().frame(height: 16)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                hero
+                if !repo.isBuiltInDemo && (repo.demoLive || repo.demoMovies || repo.demoSeries) {
+                    DemoBanner()
                 }
+                if !continueItems.isEmpty {
+                    section(tr("Continue Watching")) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(continueItems, id: \.item.id) { entry in
+                                    continueCard(entry.item, entry.progress)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
+                }
+                section(tr("Latest added")) {
+                    if newVod.isEmpty {
+                        Text(tr("Connect a playlist to see movies.")).font(.footnote)
+                            .foregroundStyle(Color.textSecondary).padding(.leading, 16)
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(newVod) { item in newVodCard(item) }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
+                }
+                Spacer().frame(height: 16)
             }
-            .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: .infinity)
         .background(Color.darkBg)
-        .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
-        .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
         .task {
             reloadContinue()
-            unread = NotificationStore.unreadCount(notifications)
             await loadFeatured()
         }
-    }
-
-    private var leftRail: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 4) {
-                BrandTitle(height: 48).padding(.bottom, 8)
-                railButton(tr("Home"), "house.fill", selected: true) {}
-                railButton(tr("Live"), "tv.fill") { onLive() }
-                railButton(tr("Movies"), "film.fill") { onMovies() }
-                railButton(tr("Series"), "rectangle.stack.fill") { onSeries() }
-                railButton(tr("Watch Later"), "clock.fill") { onWatchLater() }
-                railButton(tr("Playlist"), "arrow.left.arrow.right") { onSwitchPlaylist() }
-                railButton(tr("Support"), "questionmark.circle.fill") { showSupport = true }
-                ZStack(alignment: .topTrailing) {
-                    railButton(tr("Alerts"), "bell.fill") {
-                        showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0
-                    }
-                    if unread > 0 { Circle().fill(Color.hotRed).frame(width: 9, height: 9).padding(.top, 8).padding(.trailing, 20) }
-                }
-            }
-            .padding(.vertical, 8)
-        }
-        .frame(width: 92)
-    }
-
-    private func railButton(_ label: String, _ system: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: system).font(.system(size: 22))
-                    .foregroundStyle(selected ? Color.hotRed : Color.textSecondary)
-                Text(label).font(.caption2).foregroundStyle(selected ? .white : Color.textSecondary).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 9)
-            .background(selected ? Color.hotRed.opacity(0.14) : .clear)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 10)
     }
 
     private var hero: some View {
@@ -130,7 +76,6 @@ struct DashboardScreen: View {
             VStack(alignment: .trailing) {
                 HStack(spacing: 10) {
                     Spacer()
-                    // Connected-playlist indicator, beside the top-right icons.
                     if !repo.sourceLabel.isEmpty {
                         HStack(spacing: 7) {
                             Circle().fill(Color(hex: 0x2ECC71)).frame(width: 8, height: 8)

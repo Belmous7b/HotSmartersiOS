@@ -46,23 +46,11 @@ struct RootNavigationView: View {
             .toolbar(.hidden, for: .navigationBar)
 
         case .dashboard:
-            DashboardScreen(
-                onLive: { router.push(.home(tab: 0)) },
-                onMovies: { router.push(.home(tab: 1)) },
-                onSeries: { router.push(.home(tab: 2)) },
-                onSearch: { router.push(.search) },
-                onSwitchPlaylist: { router.reset(to: .playlists) },
-                onAccount: { router.push(.account) },
-                onSettings: { router.push(.settings) },
-                onSpeedTest: { router.push(.speedtest) },
-                onWatchLater: { router.push(.watchLater) },
-                onPlay: { url, title, resumeId in router.push(.player(url: url, title: title, resumeId: resumeId)) },
-                onOpenMovie: { item in ContentRepository.shared.detailItem = item; router.push(.movieDetail) }
-            )
-            .toolbar(.hidden, for: .navigationBar)
+            HomeScreen(start: .home)
+                .toolbar(.hidden, for: .navigationBar)
 
         case let .home(tab):
-            HomeScreen(startTab: tab)
+            HomeScreen(start: tab == 0 ? .live : (tab == 1 ? .movies : .series))
                 .toolbar(.hidden, for: .navigationBar)
 
         case .favorites:
