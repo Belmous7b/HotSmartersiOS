@@ -1,36 +1,52 @@
 import SwiftUI
 import AVKit
+import AVFoundation
 
-/// Hosts an `AVPlayerViewController` for a `PlayerController`. Native controls give
-/// play/pause, scrubbing, and embedded audio/subtitle track selection for free;
-/// the caller overlays extra UI (external subtitles, next-episode) on top.
-struct VideoPlayerView: UIViewControllerRepresentable {
+/// Hosts an `AVPlayer` in an `AVPlayerLayer`-backed view and wires up
+/// **Picture-in-Picture** via an explicit `AVPictureInPictureController` with
+/// auto-start-on-background. (AVPlayerViewController's auto-PiP is unreliable when
+/// embedded in SwiftUI, so we drive PiP directly off the layer.) The app overlays
+/// its own controls, so no native playback controls are used.
+struct VideoPlayerView: UIViewRepresentable {
     @ObservedObject var controller: PlayerController
-    var showControls: Bool = true
+    var showControls: Bool = false          // kept for call-site compatibility; unused
     var gravity: AVLayerVideoGravity = .resizeAspect
-    /// When false, this view detaches the player so another surface (e.g. the
-    /// fullscreen one) can render the SAME player without reloading it.
+    /// When false, this surface detaches the player so another one (fullscreen) can
+    /// render the SAME player without reloading.
     var active: Bool = true
 
-    func makeUIViewController(context: Context) -> AVPlayerViewController {
-        let vc = AVPlayerViewController()
-        vc.player = active ? controller.player : nil
-        vc.showsPlaybackControls = showControls
-        vc.videoGravity = gravity
-        // Picture-in-Picture: keep playing in a floating window when the user
-        // leaves the app (auto-starts on background) — MP4/HLS only (AVPlayer).
-        vc.allowsPictureInPicturePlayback = true
-        vc.canStartPictureInPictureAutomaticallyFromInline = true
-        vc.view.backgroundColor = .black
-        return vc
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> PlayerLayerView {
+        let v = PlayerLayerView()
+        v.backgroundColor = .black
+        v.playerLayer.videoGravity = gravity
+        v.playerLayer.player = active ? controller.player : nil
+        context.coordinator.attachPip(to: v.playerLayer)
+        return v
     }
 
-    func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {
-        vc.showsPlaybackControls = showControls
-        vc.videoGravity = gravity
+    func updateUIView(_ v: PlayerLayerView, context: Context) {
+        v.playerLayer.videoGravity = gravity
         let want = active ? controller.player : nil
-        if vc.player !== want { vc.player = want }
+        if v.playerLayer.player !== want { v.playerLayer.player = want }
     }
+
+    final class Coordinator {
+        private var pip: AVPictureInPictureController?
+        func attachPip(to layer: AVPlayerLayer) {
+            guard AVPictureInPictureController.isPictureInPictureSupported(), pip == nil else { return }
+            let pip = AVPictureInPictureController(playerLayer: layer)
+            pip?.canStartPictureInPictureAutomaticallyFromInline = true   // auto-PiP when app backgrounds
+            self.pip = pip
+        }
+    }
+}
+
+/// A UIView whose backing layer IS an AVPlayerLayer (so PiP can attach to it).
+final class PlayerLayerView: UIView {
+    override static var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }
 
 /// Maps the "video fit" preference to an AVLayer gravity.

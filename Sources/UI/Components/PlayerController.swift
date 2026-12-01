@@ -44,12 +44,10 @@ final class PlayerController: ObservableObject {
         PlayerController.activateAudioSession()
     }
 
-    /// AVPlayer respects the silent switch unless the audio session is `.playback`
-    /// (VLC configures its own session; AVPlayer does not). Set it once.
-    private static var audioConfigured = false
-    private static func activateAudioSession() {
-        guard !audioConfigured else { return }
-        audioConfigured = true
+    /// AVPlayer respects the silent switch (and PiP/background need this) unless the
+    /// audio session is `.playback` and active. VLC may change the shared session, so
+    /// we re-assert it before every load, not just once.
+    static func activateAudioSession() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
     }
@@ -85,6 +83,7 @@ final class PlayerController: ObservableObject {
         currentUrl = url
         self.resumeId = resumeId
         retries = 0
+        PlayerController.activateAudioSession()   // re-assert .playback (VLC may have changed it)
         guard let u = URL(string: url) else { return }
 
         let asset = AVURLAsset(url: u, options: [
