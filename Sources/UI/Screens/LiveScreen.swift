@@ -132,6 +132,7 @@ struct LiveScreen: View {
 
             if mode == .folders && customFolders.isEmpty {
                 EmptyStateView(tr("You don't have a folder yet."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 // Channels/Folders: categories | channel list | preview+guide.
                 // Favorites has no categories, so it's a single channel column + preview.
@@ -145,8 +146,10 @@ struct LiveScreen: View {
                     // Preview + guide take all remaining width, so the video is bigger.
                     rightPane.frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var leftPane: some View {
