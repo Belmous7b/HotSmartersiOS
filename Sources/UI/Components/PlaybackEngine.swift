@@ -24,6 +24,14 @@ final class LivePlayer: ObservableObject {
     private var bag = Set<AnyCancellable>()
     private var avStatusObserver: NSKeyValueObservation?
 
+    // Freeze watchdog: reload the channel if playback stops advancing for ~3s.
+    private var watchdog: Timer?
+    private var lastPos = -1
+    private var stuckTicks = 0
+    private var healthyTicks = 0
+    private var autoReloads = 0
+    private var paused = false
+
     init() {
         // Clear the spinner only when the engine is *actually rendering*:
         // VLC publishes isPlaying on its .playing state; AVPlayer sets isPlaying
@@ -48,7 +56,10 @@ final class LivePlayer: ObservableObject {
         guard force || url != loadedUrl else { return }
         loadedUrl = url
         isBuffering = true
+        paused = false
+        lastPos = -1; stuckTicks = 0; autoReloads = 0
         applyEngine(url: url, useAv: isAvPlayable(url))
+        startWatchdog()
     }
 
     private func applyEngine(url: String, useAv: Bool) {
@@ -63,17 +74,53 @@ final class LivePlayer: ObservableObject {
         }
     }
 
-    func pause() { if usingAv { av.player.pause() } else { vlc.pause() } }
+    func pause() { paused = true; if usingAv { av.player.pause() } else { vlc.pause() } }
 
     /// Un-pause the active engine without reloading (used when the preview comes
     /// back after fullscreen).
-    func resume() { if usingAv { av.player.play() } else { vlc.resume() } }
+    func resume() { paused = false; lastPos = -1; stuckTicks = 0; if usingAv { av.player.play() } else { vlc.resume() } }
+
+    // MARK: Freeze watchdog
+
+    private func startWatchdog() {
+        guard watchdog == nil else { return }
+        watchdog = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.watchdogTick() }
+        }
+    }
+
+    private func stopWatchdog() { watchdog?.invalidate(); watchdog = nil }
+
+    private func watchdogTick() {
+        guard !paused, !loadedUrl.isEmpty else { lastPos = currentPositionMs(); stuckTicks = 0; return }
+        let pos = currentPositionMs()
+        if pos > lastPos {                       // healthy — playback advancing
+            lastPos = pos; stuckTicks = 0
+            healthyTicks += 1
+            if healthyTicks >= 5 { autoReloads = 0 }   // ~5s steady play re-arms the reloader
+            return
+        }
+        healthyTicks = 0
+        stuckTicks += 1                          // frozen / not advancing
+        if stuckTicks >= 3 {                     // ~3s with no progress
+            stuckTicks = 0
+            guard autoReloads < 3 else { return }   // dead channel — stop reloading
+            autoReloads += 1
+            lastPos = -1
+            isBuffering = true
+            applyEngine(url: loadedUrl, useAv: usingAv)   // reload the same channel
+        }
+    }
+
+    private func currentPositionMs() -> Int {
+        usingAv ? Int(av.positionMs) : Int(vlc.mediaPlayer.time.intValue)
+    }
 
     /// PiP is only possible on the AVPlayer engine (VLC can't do iOS PiP).
     var pipAvailable: Bool { usingAv && av.pipSupported }
     func startPiP() { if usingAv { av.startPiP() } }
 
-    func teardown() { loadedUrl = ""; isBuffering = false; av.teardown(); vlc.teardown() }
+    func teardown() { stopWatchdog(); paused = false; loadedUrl = ""; isBuffering = false; av.teardown(); vlc.teardown() }
 }
 
 /// Renders whichever engine `LivePlayer` currently uses. `active` decides whether
