@@ -139,10 +139,10 @@ struct LiveScreen: View {
                 HStack(spacing: 0) {
                     if mode != .favorites {
                         leftPane.frame(width: 138)
-                        Divider().background(Color.dividerColor)
+                        Rectangle().fill(Color.dividerColor).frame(width: 1)
                     }
                     middlePane.frame(width: mode == .favorites ? 300 : 192)
-                    Divider().background(Color.dividerColor)
+                    Rectangle().fill(Color.dividerColor).frame(width: 1)
                     // Preview + guide take all remaining width, so the video is bigger.
                     rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -170,7 +170,9 @@ struct LiveScreen: View {
                 }
             }
         }
-        .background(Color.darkSurface)
+        // Categories column is a shade DARKER than the channel column so the two
+        // frames read as separate panels instead of one merged list.
+        .background(Color.darkBg)
     }
 
     private var middlePane: some View {

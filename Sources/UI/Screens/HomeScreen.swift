@@ -41,11 +41,11 @@ struct HomeScreen: View {
                     .padding(.top, tab == .home ? 0 : 8)
             }
         }
-        // Keep all content (rail, lists, preview, EPG) inside the safe area so the
-        // front camera NEVER covers the menu, and let only the dark background fill
-        // the safe-area insets so the edge strips are the app's dark colour, not
-        // pure black. (Pushing content under the notch is not possible without the
-        // camera hiding it, so the notch side stays inset by design.)
+        // Widen the content into the TRAILING (right) safe-area inset, which is the
+        // no-camera side in the normal hold (camera/notch on the left). The rail
+        // stays on the leading side inside the safe area, so the camera never covers
+        // the menu; only the right pane (preview + guide) grows to the screen edge.
+        .ignoresSafeArea(.container, edges: .trailing)
         .background(Color.darkBg.ignoresSafeArea())
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
