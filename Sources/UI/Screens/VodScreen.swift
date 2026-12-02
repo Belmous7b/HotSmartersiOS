@@ -114,12 +114,12 @@ struct VodScreen: View {
 
     private var categoryGrid: some View {
         let shown = categories.filter { (counts[$0.id] ?? 0) > 0 }
-        // Dynamic, flexible grid: the cards reflow to as many columns as the
-        // available width allows (each at least ~230pt wide), with a generous gap
-        // on BOTH axes so every category reads as its own separate framed card
-        // instead of merging into its neighbours.
+        // Fixed 4-column grid: the cards flex to share the available width evenly,
+        // with a generous gap on BOTH axes so every category reads as its own
+        // separate framed card instead of merging into its neighbours.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 4)
         return ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 20)], spacing: 20) {
+            LazyVGrid(columns: columns, spacing: 16) {
                 categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
                     openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
                 }
