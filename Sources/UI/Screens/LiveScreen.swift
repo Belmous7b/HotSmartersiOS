@@ -193,12 +193,26 @@ struct LiveScreen: View {
         // never more than ~62% of the pane) and the EPG fills ALL the rest — so
         // there is never any empty black space under the guide.
         GeometryReader { geo in
+            let previewH = min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.62)
             VStack(spacing: 0) {
                 previewBox
-                    .frame(height: min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.62))
+                    .frame(height: previewH)
                 epgPanel
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Camera-safe edge fill: extend ONLY the pane's background surfaces
+            // (black behind the preview, darkBg behind the guide — no text, no
+            // buttons) into iOS's reserved trailing inset, so the strip at the
+            // screen edge shows the video/guide colour instead of an empty margin.
+            // Every control and label stays inside the safe area, so the camera can
+            // never cover anything and the preview keeps its exact size.
+            .background(
+                VStack(spacing: 0) {
+                    Color.black.frame(height: previewH)
+                    Color.darkBg
+                }
+                .ignoresSafeArea(edges: .trailing)
+            )
         }
     }
 
