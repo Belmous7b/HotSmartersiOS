@@ -41,7 +41,11 @@ struct HomeScreen: View {
                     .padding(.top, tab == .home ? 0 : 8)
             }
         }
-        .background(Color.darkBg)
+        // Fill the app's dark background into the safe-area insets (behind the
+        // camera notch in landscape and the home-indicator edge) so those strips
+        // never show pure black. Content (rail, lists, EPG) stays inside the safe
+        // area, so nothing tappable is ever hidden under the camera.
+        .background(Color.darkBg.ignoresSafeArea())
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
         .task { unread = NotificationStore.unreadCount(notifications) }
