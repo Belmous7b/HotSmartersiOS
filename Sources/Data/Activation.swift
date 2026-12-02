@@ -77,6 +77,9 @@ final class ActivationStore: ObservableObject {
             "mac": DeviceId.mac(),
             "key": DeviceId.key(),
             "platform": platform(),
+            // Product/brand name the panel groups devices by (distinct from
+            // `platform`, which is the OS/device). Change this one string on rebrand.
+            "app": "HotSmarters",
             "playlists": appPlaylistsJson()
         ])
         guard let resp = await Http.postJson("\(base())/api/activate", json: body),
