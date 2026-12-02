@@ -195,7 +195,7 @@ struct LiveScreen: View {
         // never more than ~62% of the pane) and the EPG fills ALL the rest — so
         // there is never any empty black space under the guide.
         GeometryReader { geo in
-            let previewH = min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.62)
+            let previewH = min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.70)
             VStack(spacing: 0) {
                 previewBox
                     .frame(height: previewH)
@@ -204,16 +204,17 @@ struct LiveScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Camera-safe edge fill: extend ONLY the pane's background surfaces
             // (black behind the preview, darkBg behind the guide — no text, no
-            // buttons) into iOS's reserved trailing inset, so the strip at the
-            // screen edge shows the video/guide colour instead of an empty margin.
-            // Every control and label stays inside the safe area, so the camera can
-            // never cover anything and the preview keeps its exact size.
+            // buttons) into iOS's reserved trailing AND bottom insets, so neither
+            // the screen's side edge nor the home-indicator strip underneath shows
+            // an empty margin — they take the video/guide colour instead. Every
+            // control and label stays inside the safe area, so the camera can never
+            // cover anything and the preview keeps its exact size.
             .background(
                 VStack(spacing: 0) {
                     Color.black.frame(height: previewH)
                     Color.darkBg
                 }
-                .ignoresSafeArea(edges: .trailing)
+                .ignoresSafeArea(edges: [.trailing, .bottom])
             )
         }
     }
@@ -276,6 +277,10 @@ struct LiveScreen: View {
         .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glass(cornerRadius: 0, alpha: 0.5, border: false)
+        // Let the guide's glass surface reach the physical bottom edge (under the
+        // home-indicator inset) so there's no darker empty band beneath it. The
+        // text is top-aligned, so nothing important sits under the indicator.
+        .ignoresSafeArea(edges: .bottom)
     }
 
     private func epgNowCard(_ e: EpgEntry) -> some View {

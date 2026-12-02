@@ -114,8 +114,12 @@ struct VodScreen: View {
 
     private var categoryGrid: some View {
         let shown = categories.filter { (counts[$0.id] ?? 0) > 0 }
+        // Dynamic, flexible grid: the cards reflow to as many columns as the
+        // available width allows (each at least ~230pt wide), with a generous gap
+        // on BOTH axes so every category reads as its own separate framed card
+        // instead of merging into its neighbours.
         return ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 20)], spacing: 20) {
                 categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
                     openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
                 }
@@ -123,7 +127,7 @@ struct VodScreen: View {
                     categoryCard(cat.name, counts[cat.id] ?? 0, index: i + 1, catId: cat.id) { openTapped(cat) }
                 }
             }
-            .padding(12)
+            .padding(16)
         }
     }
 
@@ -153,15 +157,17 @@ struct VodScreen: View {
                 Text(name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
                 Text("\(count) \(unit)").font(.caption.bold()).foregroundStyle(accent)
             }
-            .padding(8)
+            .padding(10)
+            .frame(maxWidth: .infinity)
             .background(LinearGradient.brandCard)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            // A clear border so each category reads as its own framed card instead
-            // of blending into the neighbouring cards.
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            // A clear border + soft drop shadow so each category reads as its own
+            // framed, lifted card instead of blending into the neighbouring cards.
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
             )
+            .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
         }
         .buttonStyle(.plain)
     }
