@@ -114,12 +114,12 @@ struct VodScreen: View {
 
     private var categoryGrid: some View {
         let shown = categories.filter { (counts[$0.id] ?? 0) > 0 }
-        // Fixed 4-column grid: the cards flex to share the available width evenly,
-        // with a generous gap on BOTH axes so every category reads as its own
-        // separate framed card instead of merging into its neighbours.
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 4)
+        // Fixed 4-column grid with a WIDE gap on both axes, so every category is a
+        // clearly separated framed card with air around it — never touching or
+        // merging into its neighbours.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 24), count: 4)
         return ScrollView {
-            LazyVGrid(columns: columns, spacing: 16) {
+            LazyVGrid(columns: columns, spacing: 24) {
                 categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
                     openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
                 }
@@ -127,7 +127,7 @@ struct VodScreen: View {
                     categoryCard(cat.name, counts[cat.id] ?? 0, index: i + 1, catId: cat.id) { openTapped(cat) }
                 }
             }
-            .padding(16)
+            .padding(20)
         }
     }
 
