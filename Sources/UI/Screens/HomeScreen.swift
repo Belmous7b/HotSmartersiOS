@@ -22,29 +22,41 @@ struct HomeScreen: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            SideRail(
-                selected: tab, unread: unread,
-                onHome: { tab = .home },
-                onLive: { tab = .live },
-                onMovies: { tab = .movies },
-                onSeries: { tab = .series },
-                onWatchLater: { router.push(.watchLater) },
-                onPlaylist: { router.reset(to: .playlists) },
-                onSupport: { showSupport = true },
-                onAlerts: { showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0 }
-            )
-            VStack(spacing: 0) {
-                if demoActive { DemoBanner() }
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, tab == .home ? 0 : 8)
+        // Full-bleed layout: the content spans the WHOLE screen width and only the
+        // side that actually carries the camera notch is inset. The app supports
+        // both landscape orientations, so the notch can be on either side — we read
+        // the real safe-area insets and inset only the larger (notch) side. The
+        // opposite side (home-indicator edge, no camera) reaches the physical edge,
+        // so there is no empty strip there, and the camera never covers content.
+        GeometryReader { geo in
+            let ins = geo.safeAreaInsets
+            let notchLeading = ins.leading >= ins.trailing
+            HStack(spacing: 0) {
+                SideRail(
+                    selected: tab, unread: unread,
+                    onHome: { tab = .home },
+                    onLive: { tab = .live },
+                    onMovies: { tab = .movies },
+                    onSeries: { tab = .series },
+                    onWatchLater: { router.push(.watchLater) },
+                    onPlaylist: { router.reset(to: .playlists) },
+                    onSupport: { showSupport = true },
+                    onAlerts: { showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0 }
+                )
+                VStack(spacing: 0) {
+                    if demoActive { DemoBanner() }
+                    content
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, tab == .home ? 0 : 8)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.leading, notchLeading ? ins.leading : 0)
+            .padding(.trailing, notchLeading ? 0 : ins.trailing)
+            .padding(.top, ins.top)
+            .padding(.bottom, ins.bottom)
         }
-        // Fill the app's dark background into the safe-area insets (behind the
-        // camera notch in landscape and the home-indicator edge) so those strips
-        // never show pure black. Content (rail, lists, EPG) stays inside the safe
-        // area, so nothing tappable is ever hidden under the camera.
+        .ignoresSafeArea()
         .background(Color.darkBg.ignoresSafeArea())
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
