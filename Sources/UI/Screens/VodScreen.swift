@@ -115,7 +115,7 @@ struct VodScreen: View {
     private var categoryGrid: some View {
         let shown = categories.filter { (counts[$0.id] ?? 0) > 0 }
         return ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
                 categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
                     openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
                 }
@@ -156,6 +156,12 @@ struct VodScreen: View {
             .padding(8)
             .background(LinearGradient.brandCard)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            // A clear border so each category reads as its own framed card instead
+            // of blending into the neighbouring cards.
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
     }
