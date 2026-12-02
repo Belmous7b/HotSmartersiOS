@@ -500,7 +500,7 @@ struct LiveScreen: View {
                         .foregroundStyle(Color.hotRed).padding(4).background(Color.hotRed.opacity(0.15), in: Circle())
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .padding(.horizontal, 12).padding(.vertical, 13)
             .background(selected ? Color.hotRed.opacity(0.18) : .clear)
         }
         .buttonStyle(.plain)
@@ -512,7 +512,7 @@ struct LiveScreen: View {
             Text(label).font(.footnote).fontWeight(selected ? .bold : .regular)
                 .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12).padding(.vertical, 11)
+                .padding(.horizontal, 12).padding(.vertical, 15)
                 .background(selected ? Color.hotRed.opacity(0.18) : .clear)
         }
         .buttonStyle(.plain)
@@ -590,7 +590,7 @@ struct LiveScreen: View {
             Text(name).font(.footnote).fontWeight(selected ? .bold : .regular)
                 .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12).padding(.vertical, 8)
+                .padding(.horizontal, 12).padding(.vertical, 15)
                 .background(selected ? Color.hotRed.opacity(0.18) : .clear)
         }
         .buttonStyle(.plain)
@@ -614,7 +614,7 @@ struct LiveScreen: View {
                         .background(Color.hotRed.opacity(0.15), in: Circle())
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 4)
+            .padding(.horizontal, 12).padding(.vertical, 14)
             .background(selected ? Color.hotRed.opacity(0.18) : .clear)
         }
         .buttonStyle(.plain)
