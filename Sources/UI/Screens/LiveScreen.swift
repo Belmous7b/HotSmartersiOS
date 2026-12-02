@@ -189,30 +189,38 @@ struct LiveScreen: View {
     }
 
     private var rightPane: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
-                Color.black
-                LivePlayerView(player: player)
-                HStack(spacing: 16) {
-                    ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed) { toggleFav() }
-                    ctrlButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
-                    if isXtream, cur?.archive == true { ctrlButton("clock.arrow.circlepath") { loadCatchup() } }
-                    if player.pipAvailable { ctrlButton("pip.enter") { player.startPiP() } }
-                    ctrlButton("arrow.clockwise") { reloadPreview() }
-                    ctrlButton("arrow.up.left.and.arrow.down.right") { fullscreen = true }
-                }
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+        // Split the pane explicitly: the preview gets a fixed height (16:9, but
+        // never more than ~62% of the pane) and the EPG fills ALL the rest — so
+        // there is never any empty black space under the guide.
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                previewBox
+                    .frame(height: min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.62))
+                epgPanel
             }
-            .aspectRatio(16.0/9.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.hotRed.opacity(0.55), lineWidth: 2))
-            .padding(6)
-
-            epgPanel   // fills the remaining height (no dead black space below)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxHeight: .infinity)
+    }
+
+    private var previewBox: some View {
+        ZStack(alignment: .bottom) {
+            Color.black
+            LivePlayerView(player: player)
+            HStack(spacing: 16) {
+                ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed) { toggleFav() }
+                ctrlButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
+                if isXtream, cur?.archive == true { ctrlButton("clock.arrow.circlepath") { loadCatchup() } }
+                if player.pipAvailable { ctrlButton("pip.enter") { player.startPiP() } }
+                ctrlButton("arrow.clockwise") { reloadPreview() }
+                ctrlButton("arrow.up.left.and.arrow.down.right") { fullscreen = true }
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background(LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.hotRed.opacity(0.55), lineWidth: 2))
+        .padding(6)
     }
 
     private var epgPanel: some View {
