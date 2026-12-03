@@ -16,26 +16,18 @@ enum DemoContent {
     // MARK: - The built-in Demo playlist (computed, never saved/synced)
 
     static let demoPlaylistId = "__demo_playlist__"
-    /// Hosted sample M3U — edit this file on the host to change the Demo content.
-    /// Upload `demo-playlist.m3u` (in the repo root) here to keep it VLC-friendly.
+    /// Hosted sample M3U this bundled list mirrors — kept for reference. The app
+    /// doesn't fetch it at runtime (the arrays below are the source of truth), so
+    /// the Demo is instant and works even if the host is down.
     static let demoM3uUrl = "https://pomf2.lain.la/f/qyspxa33.m3u"
 
-    // MARK: - Stream pools
+    // MARK: - Demo stream
 
-    /// Public HLS samples that start **instantly** (adaptive bitrate) and play in
-    /// AVPlayer — all verified reachable 2026-11-30. HLS gives the fastest
-    /// time-to-first-frame for the demo, on any connection.
-    private static let fastStreams = [
-        "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
-        "https://test-streams.mux.dev/tos_ismc/main.m3u8",
-        "https://test-streams.mux.dev/pts_shift/master.m3u8",
-        "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8",
-        "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8",
-        "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
-        "https://moctobpltc-i.akamaihd.net/hls/live/571329/eight/playlist.m3u8",
-    ]
-    private static var liveStreams: [String] { fastStreams }
-    private static var vodStreams: [String]  { fastStreams }
+    /// The single sample MP4 every demo entry plays (the same clip the hosted
+    /// `demoM3uUrl` points to). A standard faststart MP4 served with byte-range
+    /// support, so it starts quickly and seeks. `.mp4` routes to AVPlayer, which
+    /// plays it reliably.
+    static let demoMp4 = "https://pomf2.lain.la/f/3wjql1ce.mp4"
 
     static var playlist: Playlist {
         Playlist(id: demoPlaylistId, name: "Demo", type: .m3u, url: demoM3uUrl)
@@ -54,13 +46,13 @@ enum DemoContent {
     static let live: [LiveChannel] = (1...15).map { i in
         LiveChannel(id: "demo_live_\(i)", name: "Demo Channel \(i)",
                     logo: "https://picsum.photos/seed/ch\(i)/300/300",
-                    group: liveGroup(i), url: liveStreams[(i - 1) % liveStreams.count])
+                    group: liveGroup(i), url: demoMp4)
     }
 
     static let movies: [VodItem] = (1...15).map { i in
         VodItem(id: "demo_movie_\(i)", name: "Demo Movie \(i)",
                 poster: "https://picsum.photos/seed/mv\(i)/300/450",
-                group: movieGroup(i), url: vodStreams[(i - 1) % vodStreams.count], type: .movie)
+                group: movieGroup(i), url: demoMp4, type: .movie)
     }
 
     /// Demo "series" are single-file samples that play directly (a non-empty url
@@ -68,6 +60,6 @@ enum DemoContent {
     static let series: [VodItem] = (1...15).map { i in
         VodItem(id: "demo_series_\(i)", name: "Demo Series \(i)",
                 poster: "https://picsum.photos/seed/sr\(i)/300/450",
-                group: seriesGroup(i), url: vodStreams[(i + 4) % vodStreams.count], type: .series)
+                group: seriesGroup(i), url: demoMp4, type: .series)
     }
 }
