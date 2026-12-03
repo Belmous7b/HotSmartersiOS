@@ -58,6 +58,7 @@ final class LivePlayer: ObservableObject {
             // a freeze — re-arm it so the loop is seamless.
             self.lastPos = -1; self.stuckTicks = 0
         }
+    }
 
     /// Error state of the active engine (AVPlayer auto-reconnects, so only VLC
     /// surfaces a hard error to the UI).
