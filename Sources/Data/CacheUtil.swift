@@ -5,5 +5,6 @@ import Foundation
 enum CacheUtil {
     static func clear() {
         URLCache.shared.removeAllCachedResponses()
+        ThumbnailDiskCache.clear()   // also drop the persistent cover thumbnails
     }
 }
