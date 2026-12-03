@@ -31,6 +31,10 @@ final class LivePlayer: ObservableObject {
     private var healthyTicks = 0
     private var autoReloads = 0
     private var paused = false
+    /// Set once the stream has actually produced frames. Before that we give a
+    /// cold / slow stream much longer to start (a large progressive file can take
+    /// several seconds) instead of reloading it out from under itself.
+    private var everPlayed = false
 
     init() {
         // Clear the spinner only when the engine is *actually rendering*:
@@ -43,7 +47,17 @@ final class LivePlayer: ObservableObject {
                 Task { @MainActor in self?.isBuffering = false }
             }
         }
-    }
+        // Live is continuous, so loop when a (finite) source reaches its end —
+        // this is what makes the single-clip demo channels behave like real live
+        // TV. A genuine live stream never ends, so this simply never fires there.
+        av.onEnded = { [weak self] in
+            guard let self else { return }
+            self.av.player.seek(to: .zero)
+            self.av.player.play()
+            // Position jumps back to 0, which the watchdog would otherwise read as
+            // a freeze — re-arm it so the loop is seamless.
+            self.lastPos = -1; self.stuckTicks = 0
+        }
 
     /// Error state of the active engine (AVPlayer auto-reconnects, so only VLC
     /// surfaces a hard error to the UI).
@@ -57,7 +71,7 @@ final class LivePlayer: ObservableObject {
         loadedUrl = url
         isBuffering = true
         paused = false
-        lastPos = -1; stuckTicks = 0; autoReloads = 0
+        lastPos = -1; stuckTicks = 0; autoReloads = 0; everPlayed = false
         applyEngine(url: url, useAv: isAvPlayable(url))
         startWatchdog()
     }
@@ -95,14 +109,16 @@ final class LivePlayer: ObservableObject {
         guard !paused, !loadedUrl.isEmpty else { lastPos = currentPositionMs(); stuckTicks = 0; return }
         let pos = currentPositionMs()
         if pos > lastPos {                       // healthy — playback advancing
-            lastPos = pos; stuckTicks = 0
+            lastPos = pos; stuckTicks = 0; everPlayed = true
             healthyTicks += 1
             if healthyTicks >= 5 { autoReloads = 0 }   // ~5s steady play re-arms the reloader
             return
         }
         healthyTicks = 0
         stuckTicks += 1                          // frozen / not advancing
-        if stuckTicks >= 3 {                     // ~3s with no progress
+        // Before the first frame, allow ~10s to start (cold/large source);
+        // once it has played, a ~3s freeze means reload.
+        if stuckTicks >= (everPlayed ? 3 : 10) {
             stuckTicks = 0
             guard autoReloads < 3 else { return }   // dead channel — stop reloading
             autoReloads += 1
