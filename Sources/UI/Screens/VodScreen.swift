@@ -139,19 +139,27 @@ struct VodScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) {
                     ForEach(0..<3, id: \.self) { i in
-                        ZStack {
-                            Color.darkBg
-                            if i < posters.count {
-                                RemoteImage(url: posters[i], contentMode: .fill)
-                            } else {
-                                Image(systemName: fallbackIcon)
-                                    .font(.title3)
-                                    .foregroundStyle(Color.textSecondary.opacity(0.4))
+                        // Anchor each poster cell to a flexible Color.clear and draw
+                        // the artwork as a CLIPPED OVERLAY. The image can't drive the
+                        // cell's width, so three posters always share the card's width
+                        // evenly and the card never grows wider than its grid column
+                        // (which was pushing the whole row off both screen edges).
+                        Color.clear
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 96)
+                            .overlay {
+                                ZStack {
+                                    Color.darkBg
+                                    if i < posters.count {
+                                        RemoteImage(url: posters[i], contentMode: .fill)
+                                    } else {
+                                        Image(systemName: fallbackIcon)
+                                            .font(.title3)
+                                            .foregroundStyle(Color.textSecondary.opacity(0.4))
+                                    }
+                                }
                             }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 96)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
                 }
                 Text(name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
