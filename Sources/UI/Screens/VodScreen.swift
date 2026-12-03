@@ -115,25 +115,12 @@ struct VodScreen: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 14)], alignment: .leading, spacing: 16) {
-                        ForEach(Array(list.enumerated()), id: \.element.id) { idx, item in
-                            PosterCard(item: item) { onClick(item) }
-                                .onAppear { prefetchAhead(list, from: idx) }
-                        }
+                        ForEach(list) { item in PosterCard(item: item) { onClick(item) } }
                     }
                     .padding(14)
                 }
             }
         }
-    }
-
-    /// Warm the next few posters' covers so they're decoded before you scroll to
-    /// them — makes the grid feel like it loads instantly. PosterCard decodes at
-    /// 180pt, so prefetch at the same target.
-    private func prefetchAhead(_ list: [VodItem], from idx: Int) {
-        let upper = min(idx + 13, list.count)
-        guard idx + 1 < upper else { return }
-        let urls = list[(idx + 1)..<upper].compactMap { $0.poster?.nonBlank }
-        RemoteImageModel.prefetch(urls: urls, targetPixels: 180 * UIScreen.main.scale)
     }
 
     private var categoryGrid: some View {

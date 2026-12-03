@@ -60,67 +60,97 @@ enum ThumbnailDiskCache {
     }
 }
 
-/// Image-only URLSession: more parallel connections (load many covers at once) and
-/// cache-first so already-fetched covers come back instantly.
+/// Image-only URLSession. IPTV poster servers are often slow and flaky, so keep the
+/// per-host connection count modest and the timeouts short — a stuck request frees
+/// its slot quickly instead of blocking the whole queue.
 private let imageSession: URLSession = {
     let cfg = URLSessionConfiguration.default
-    cfg.httpMaximumConnectionsPerHost = 12
+    cfg.httpMaximumConnectionsPerHost = 6
     cfg.requestCachePolicy = .returnCacheDataElseLoad
     cfg.urlCache = URLCache.shared
+    cfg.timeoutIntervalForRequest = 18
+    cfg.timeoutIntervalForResource = 25
     return URLSession(configuration: cfg)
 }()
+
+/// Global throttle so at most N cover downloads run at once. Without this, a big
+/// category fires hundreds of parallel requests at a slow provider and almost all of
+/// them stall out (blank posters). Capping concurrency lets the VISIBLE cells —
+/// whose requests are made as they appear — actually get served, in waves.
+actor ImageGate {
+    static let shared = ImageGate()
+    private let maxConcurrent = 6
+    private var active = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func acquire() async {
+        if active < maxConcurrent { active += 1; return }
+        await withCheckedContinuation { waiters.append($0) }   // slot is handed over on release
+    }
+    func release() {
+        if !waiters.isEmpty { waiters.removeFirst().resume() }  // pass the slot to a waiter
+        else { active -= 1 }
+    }
+}
 
 @MainActor
 final class RemoteImageModel: ObservableObject {
     @Published var image: UIImage?
     private var loadingKey: String?
 
-    func load(_ urlString: String?, maxPixel: CGFloat) {
-        guard let s = urlString?.nonBlank, let url = URL(string: s) else { image = nil; loadingKey = nil; return }
-        if loadingKey == s && image != nil { return }
-        loadingKey = s
+    /// Driven by `.task(id: url)`, so SwiftUI automatically CANCELS this the moment
+    /// the cell scrolls off (or its url changes). Cancelling a scrolled-past download
+    /// frees its connection slot immediately, so the covers actually on screen get
+    /// served instead of waiting behind hundreds of off-screen requests.
+    func load(_ urlString: String?, maxPixel: CGFloat) async {
+        guard let s = urlString?.nonBlank, let url = URL(string: s) else { image = nil; return }
 
         if let cached = ImageMemoryCache.shared.cache.object(forKey: s as NSString) {
             image = cached
             return
         }
+        image = nil   // show the placeholder while this (possibly reused) cell loads
         let targetPixels = maxPixel * UIScreen.main.scale   // main actor — safe here
-        Task { [weak self] in
-            let img = await RemoteImageModel.thumbnail(key: s, url: url, targetPixels: targetPixels)
-            guard let self, self.loadingKey == s else { return }   // ignore if reused for another url
-            if let img { ImageMemoryCache.shared.cache.setObject(img, forKey: s as NSString, cost: img.estimatedCost) }
-            self.image = img
-        }
-    }
-
-    /// Warm the cache for covers that are about to scroll into view, so they're
-    /// already decoded by the time the cell appears — scrolling then feels instant.
-    /// Skips anything already in memory; runs at low priority.
-    nonisolated static func prefetch(urls: [String], targetPixels: CGFloat) {
-        for s in urls {
-            guard let url = URL(string: s) else { continue }
-            if ImageMemoryCache.shared.cache.object(forKey: s as NSString) != nil { continue }
-            Task.detached(priority: .utility) {
-                guard let img = await thumbnail(key: s, url: url, targetPixels: targetPixels) else { return }
-                ImageMemoryCache.shared.cache.setObject(img, forKey: s as NSString, cost: img.estimatedCost)
-            }
-        }
+        let img = await RemoteImageModel.thumbnail(key: s, url: url, targetPixels: targetPixels)
+        if Task.isCancelled { return }                       // cell scrolled away — drop it
+        if let img { ImageMemoryCache.shared.cache.setObject(img, forKey: s as NSString, cost: img.estimatedCost) }
+        image = img
     }
 
     /// Returns a display-sized cover, preferring the PERSISTENT on-disk thumbnail
     /// (a tiny, already-decoded file) so a cover seen once loads near-instantly ever
-    /// after — even across app restarts — instead of re-downloading and re-decoding
-    /// the full-size original every time. Only the first sight of a cover hits the
-    /// network; after that it comes straight off disk.
+    /// after — even across app restarts. Only the first sight of a cover hits the
+    /// network, through the shared ImageGate so no more than a handful download at
+    /// once. One quick retry covers a flaky first attempt.
     nonisolated static func thumbnail(key: String, url: URL, targetPixels: CGFloat) async -> UIImage? {
         let diskKey = "\(key)|\(Int(targetPixels))"
         if let cached = ThumbnailDiskCache.load(diskKey) { return cached }
+
+        await ImageGate.shared.acquire()
+        defer { Task { await ImageGate.shared.release() } }
+
         var req = URLRequest(url: url)
         req.setValue(Http.userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await imageSession.data(for: req) else { return nil }
-        guard let img = downsample(data, maxDim: targetPixels) ?? UIImage(data: data) else { return nil }
-        ThumbnailDiskCache.save(diskKey, img)   // persist the small decoded thumbnail
-        return img
+        req.setValue("*/*", forHTTPHeaderField: "Accept")
+        for attempt in 0..<2 {
+            if Task.isCancelled { return nil }
+            do {
+                let (data, resp) = try await imageSession.data(for: req)
+                if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                    return nil   // a real HTTP error won't fix itself on retry
+                }
+                if let img = downsample(data, maxDim: targetPixels) ?? UIImage(data: data) {
+                    ThumbnailDiskCache.save(diskKey, img)
+                    return img
+                }
+                return nil
+            } catch is CancellationError {
+                return nil
+            } catch {
+                if attempt == 0 { try? await Task.sleep(nanoseconds: 400_000_000) }   // brief backoff, then one retry
+            }
+        }
+        return nil
     }
 
     nonisolated static func downsample(_ data: Data, maxDim: CGFloat) -> UIImage? {
@@ -167,8 +197,10 @@ struct RemoteImage<Placeholder: View>: View {
                 placeholder()
             }
         }
-        .onAppear { model.load(url, maxPixel: maxPixel) }
-        .onChange(of: url) { model.load($0, maxPixel: maxPixel) }
+        // .task(id:) runs when the cell appears and is CANCELLED automatically when
+        // it scrolls off or the url changes — the key to keeping on-screen covers
+        // from being starved by off-screen ones.
+        .task(id: url) { await model.load(url, maxPixel: maxPixel) }
     }
 }
 
