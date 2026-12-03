@@ -49,14 +49,17 @@ struct VodScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 4) {
                 Button { searchOpen.toggle(); if !searchOpen { query = "" } } label: {
+                    // Full 44×44 hit area so the search button is easy to hit and
+                    // clearly separated from the back arrow on the row below.
                     Image(systemName: "magnifyingglass").foregroundStyle(.white)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 Text(searchOpen ? "\(tr("Search")) \(unit)" : unit).font(.headline).foregroundStyle(.white)
                 Spacer()
             }
-            .padding(.horizontal, 8).padding(.vertical, 4)
+            .padding(.horizontal, 6).padding(.vertical, 2)
             if searchOpen {
                 SearchField(query: $query, hint: "\(tr("Search")) \(unit)").padding(.horizontal, 12).padding(.vertical, 4)
             }
@@ -83,18 +86,26 @@ struct VodScreen: View {
     }
 
     private func header(_ title: String, back: (() -> Void)?) -> some View {
-        HStack {
-            if let back { Button(action: back) { Image(systemName: "arrow.left").foregroundStyle(.white) } }
-            Text(title).fontWeight(.bold).foregroundStyle(.white).padding(.leading, 4)
+        HStack(spacing: 4) {
+            if let back {
+                Button(action: back) {
+                    // Full 44×44 hit area, directly below the search button but far
+                    // enough from it that the two never get mixed up on tap.
+                    Image(systemName: "arrow.left").foregroundStyle(.white)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+            }
+            Text(title).fontWeight(.bold).foregroundStyle(.white).padding(.leading, back == nil ? 4 : 0)
             Spacer()
             Menu {
                 ForEach(SortMode.allCases, id: \.self) { m in Button(m.rawValue) { sort = m } }
             } label: {
                 HStack(spacing: 4) { Image(systemName: "arrow.up.arrow.down"); Text(sort.rawValue).font(.caption) }
                     .foregroundStyle(Color.textSecondary)
+                    .frame(height: 44).contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 4)
+        .padding(.horizontal, 6).padding(.vertical, 2)
     }
 
     private func posterGrid(_ list: [VodItem]) -> some View {
