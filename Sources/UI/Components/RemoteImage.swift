@@ -10,8 +10,11 @@ final class ImageMemoryCache {
     static let shared = ImageMemoryCache()
     let cache = NSCache<NSString, UIImage>()
     private init() {
-        cache.countLimit = 800
-        cache.totalCostLimit = 160 * 1024 * 1024   // ~160 MB of decoded pixels
+        // Covers are decoded at display size (small), so a high count fits easily
+        // within the byte budget and keeps already-seen covers resident — scrolling
+        // back up is then instant instead of re-downloading/re-decoding.
+        cache.countLimit = 2000
+        cache.totalCostLimit = 192 * 1024 * 1024   // ~192 MB of decoded pixels
     }
 }
 

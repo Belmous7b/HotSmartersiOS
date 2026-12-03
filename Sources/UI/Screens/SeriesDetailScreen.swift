@@ -93,7 +93,7 @@ struct SeriesDetailScreen: View {
         Button { playFromQueue(ep) } label: {
             HStack(spacing: 12) {
                 ZStack {
-                    RemoteImage(url: ep.cover.nonBlank, contentMode: .fill) {
+                    RemoteImage(url: ep.cover.nonBlank, contentMode: .fill, maxPixel: 160) {
                         ZStack { Color.darkSurface2; Image(systemName: "play.fill").foregroundStyle(Color.hotRed) }
                     }
                 }

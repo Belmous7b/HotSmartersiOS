@@ -41,7 +41,7 @@ struct WatchLaterScreen: View {
     private func row(_ item: WatchLaterItem) -> some View {
         Button { onOpen(item) } label: {
             HStack(spacing: 12) {
-                RemoteImage(url: item.poster, contentMode: .fill) {
+                RemoteImage(url: item.poster, contentMode: .fill, maxPixel: 120) {
                     ZStack { Color.darkSurface2; Text(String(item.name.prefix(1)).uppercased()).fontWeight(.bold).foregroundStyle(.white) }
                 }
                 .frame(width: 64, height: 91).clipped().clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

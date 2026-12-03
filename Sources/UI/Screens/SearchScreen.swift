@@ -70,7 +70,7 @@ struct SearchScreen: View {
     private func resultRow(_ r: Result) -> some View {
         Button { open(r) } label: {
             HStack(spacing: 12) {
-                RemoteImage(url: r.image, contentMode: .fill) {
+                RemoteImage(url: r.image, contentMode: .fill, maxPixel: 90) {
                     ZStack { Color.darkSurface2; Text(String(r.name.prefix(1)).uppercased()).foregroundStyle(.white) }
                 }
                 .frame(width: 48, height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))

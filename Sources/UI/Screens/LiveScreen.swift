@@ -519,7 +519,7 @@ struct LiveScreen: View {
         let selected = cur?.id == ch.id
         return Button { playChannel(ch, flash: false) } label: {
             HStack(spacing: 10) {
-                RemoteImage(url: ch.logo, contentMode: .fit)
+                RemoteImage(url: ch.logo, contentMode: .fit, maxPixel: 90)
                     .frame(width: 42, height: 30)
                 Text(ch.name).font(.footnote).fontWeight(selected ? .bold : .regular)
                     .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)

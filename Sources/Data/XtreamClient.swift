@@ -132,15 +132,27 @@ final class XtreamClient {
     }
 
     func getShortEpg(streamId: String) async -> [EpgEntry] {
-        guard let body = await Http.getString("\(api)&action=get_short_epg&stream_id=\(streamId)&limit=12"),
+        guard let body = await Http.getString("\(api)&action=get_short_epg&stream_id=\(streamId)&limit=20"),
               let arr = JSON.object(body)?.optArray("epg_listings") else { return [] }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
         return arr.compactMap { $0 as? [String: Any] }.map { o in
-            EpgEntry(
+            // Prefer the UTC epoch timestamps (reliable, timezone-independent) and
+            // render them in the device's local time. Fall back to the pre-formatted
+            // start/end strings only when timestamps are missing.
+            let startMs = (Int64(o.optString("start_timestamp")) ?? 0) * 1000
+            let stopMs  = (Int64(o.optString("stop_timestamp")) ?? 0) * 1000
+            let startStr = startMs > 0 ? formatEpgMs(startMs) : formatEpgTime(o.optString("start"))
+            let endStr   = stopMs  > 0 ? formatEpgMs(stopMs)  : formatEpgTime(o.optString("end"))
+            // Trust the server's now_playing flag, but also derive it from the
+            // timestamps so the "NOW" card still appears on panels that omit it.
+            let live = o.optInt("now_playing") == 1
+                || (startMs > 0 && stopMs > startMs && now >= startMs && now < stopMs)
+            return EpgEntry(
                 title: decodeMaybeBase64(o.optString("title")),
-                start: formatEpgTime(o.optString("start")),
-                end: formatEpgTime(o.optString("end")),
+                start: startStr,
+                end: endStr,
                 description: decodeMaybeBase64(o.optString("description")),
-                nowPlaying: o.optInt("now_playing") == 1
+                nowPlaying: live
             )
         }
     }
@@ -181,6 +193,15 @@ final class XtreamClient {
             return decoded
         }
         return s
+    }
+
+    /// Format a UTC epoch (ms) as local HH:mm — the correct time on this device
+    /// regardless of the panel server's timezone.
+    private func formatEpgMs(_ ms: Int64) -> String {
+        if ms <= 0 { return "" }
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
     }
 
     private func formatEpgTime(_ s: String) -> String {

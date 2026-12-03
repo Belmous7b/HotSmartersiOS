@@ -151,7 +151,9 @@ struct VodScreen: View {
                                 ZStack {
                                     Color.darkBg
                                     if i < posters.count {
-                                        RemoteImage(url: posters[i], contentMode: .fill)
+                                        // Tiny preview cells — decode small so the 4-column
+                                        // category grid stays light and scrolls fast.
+                                        RemoteImage(url: posters[i], contentMode: .fill, maxPixel: 120)
                                     } else {
                                         Image(systemName: fallbackIcon)
                                             .font(.title3)

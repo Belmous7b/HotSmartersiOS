@@ -13,7 +13,7 @@ struct CastStrip: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(cast) { m in
                             VStack(spacing: 6) {
-                                RemoteImage(url: m.photo, contentMode: .fill) {
+                                RemoteImage(url: m.photo, contentMode: .fill, maxPixel: 110) {
                                     ZStack {
                                         Color.darkSurface2
                                         Image(systemName: "person.fill").foregroundStyle(Color.textSecondary)

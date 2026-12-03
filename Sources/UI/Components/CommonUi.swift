@@ -26,6 +26,11 @@ struct EmptyStateView: View {
 /// A 2:3 poster tile with a name gradient footer; focus/press pops it with a crimson ring.
 struct PosterCard: View {
     let item: VodItem
+    /// Decode target in POINTS (the loader multiplies by screen scale). Grid poster
+    /// cells are only ~112–160pt wide, so ~180pt keeps them crisp on 3× screens
+    /// while decoding ~10× smaller than the old 500pt default — far less memory, so
+    /// the cache stops thrashing and scrolling stays smooth.
+    var maxPixel: CGFloat = 180
     let onTap: () -> Void
     @State private var pressed = false
 
@@ -37,7 +42,7 @@ struct PosterCard: View {
             Color.clear
                 .aspectRatio(2.0 / 3.0, contentMode: .fit)
                 .overlay(
-                    RemoteImage(url: item.poster, contentMode: .fill) {
+                    RemoteImage(url: item.poster, contentMode: .fill, maxPixel: maxPixel) {
                         ZStack {
                             Color.darkSurface2
                             Image(systemName: "film")

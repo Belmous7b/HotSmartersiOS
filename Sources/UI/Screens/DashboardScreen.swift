@@ -148,7 +148,7 @@ struct DashboardContent: View {
         Button { onPlay(item.url, item.name, item.streamId) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 ZStack(alignment: .bottomLeading) {
-                    RemoteImage(url: item.poster, contentMode: item.kind == .live ? .fit : .fill) {
+                    RemoteImage(url: item.poster, contentMode: item.kind == .live ? .fit : .fill, maxPixel: 240) {
                         ZStack { Color.darkSurface2; Text(String(item.name.prefix(1)).uppercased()).foregroundStyle(.white) }
                     }
                     .frame(width: item.kind == .live ? 210 : 100, height: 150).clipped()
@@ -173,7 +173,7 @@ struct DashboardContent: View {
     private func newVodCard(_ item: VodItem) -> some View {
         Button { onOpenMovie(item) } label: {
             VStack(alignment: .leading, spacing: 3) {
-                RemoteImage(url: item.poster, contentMode: .fill) {
+                RemoteImage(url: item.poster, contentMode: .fill, maxPixel: 180) {
                     ZStack { Color.darkSurface2; Text(String(item.name.prefix(1)).uppercased()).foregroundStyle(.white) }
                 }
                 .frame(width: 110, height: 166).clipped()
