@@ -51,6 +51,20 @@ final class RemoteImageModel: ObservableObject {
         }
     }
 
+    /// Warm the cache for covers that are about to scroll into view, so they're
+    /// already downloaded + decoded by the time the cell appears — scrolling then
+    /// feels instant. Skips anything already cached; runs at low priority.
+    nonisolated static func prefetch(urls: [String], targetPixels: CGFloat) {
+        for s in urls {
+            guard let url = URL(string: s) else { continue }
+            if ImageMemoryCache.shared.cache.object(forKey: s as NSString) != nil { continue }
+            Task.detached(priority: .utility) {
+                guard let img = await fetch(url: url, targetPixels: targetPixels) else { return }
+                ImageMemoryCache.shared.cache.setObject(img, forKey: s as NSString, cost: img.estimatedCost)
+            }
+        }
+    }
+
     nonisolated static func fetch(url: URL, targetPixels: CGFloat) async -> UIImage? {
         var req = URLRequest(url: url)
         req.setValue(Http.userAgent, forHTTPHeaderField: "User-Agent")

@@ -30,6 +30,7 @@ struct LiveScreen: View {
     @State private var showCatchup = false
     @State private var catchupList: [EpgProgramme]?
     @State private var catchupLoading = false
+    @State private var showEpgDialog = false
 
     // Fullscreen channel overlay + zapping (CHANNEL_OVERLAY_SPEC)
     @State private var fsListVisible = false
@@ -111,6 +112,7 @@ struct LiveScreen: View {
             PinDialog(onDismiss: { pendingCat = nil }, onSuccess: { unlocked.insert(cat.id); selectedCat = cat.id; pendingCat = nil })
         }
         .appDialog(isPresented: $showCatchup) { catchupDialog }
+        .appDialog(isPresented: $showEpgDialog) { epgDialog }
         .task { setup() }
         .onChange(of: cur?.id) { _ in loadEpgAndPreview() }
         .onChange(of: refreshTick) { _ in reloadFavs() }   // favorite dialog path
@@ -247,17 +249,29 @@ struct LiveScreen: View {
                 Text(tr("Program Guide")).font(.subheadline.bold()).foregroundStyle(.white)
                 Spacer()
                 if let c = cur { Text(c.name).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1) }
+                if !epg.isEmpty {
+                    // Expand affordance — opens the full guide in a popup.
+                    Button { showEpgDialog = true } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.caption.bold()).foregroundStyle(Color.hotRed)
+                            .frame(width: 34, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             if !epg.isEmpty {
                 let nowItem = epg.first { $0.nowPlaying }
                 ScrollView(showsIndicators: false) {
+                    // Tapping anywhere in the guide opens the full EPG popup.
                     VStack(alignment: .leading, spacing: 0) {
-                        if let n = nowItem { epgNowCard(n) }
+                        if let n = nowItem { Button { showEpgDialog = true } label: { epgNowCard(n) }.buttonStyle(.plain) }
                         let upcoming = epg.filter { $0 != nowItem }
                         if !upcoming.isEmpty {
                             Text(tr("UP NEXT")).font(.caption2.bold()).foregroundStyle(Color.textSecondary)
                                 .padding(.top, 14).padding(.bottom, 4)
-                            ForEach(Array(upcoming.enumerated()), id: \.offset) { _, e in epgRow(e) }
+                            ForEach(Array(upcoming.enumerated()), id: \.offset) { _, e in
+                                Button { showEpgDialog = true } label: { epgRow(e) }.buttonStyle(.plain)
+                            }
                         }
                     }
                     .padding(.bottom, 8)
@@ -308,6 +322,25 @@ struct LiveScreen: View {
         }
         .padding(.vertical, 9)
         .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
+    }
+
+    /// The full program guide for the current channel, shown in a popup so the user
+    /// can read the whole thing instead of the few lines that fit under the preview.
+    private var epgDialog: some View {
+        AppDialogCard(title: "\(tr("Program Guide")) • \(cur?.name ?? "")", dismissText: tr("Close"), onDismiss: { showEpgDialog = false }) {
+            if epg.isEmpty {
+                Text(tr("No EPG data for this channel.")).foregroundStyle(.white)
+            } else {
+                let nowItem = epg.first { $0.nowPlaying }
+                if let n = nowItem { epgNowCard(n) }
+                let upcoming = epg.filter { $0 != nowItem }
+                if !upcoming.isEmpty {
+                    Text(tr("UP NEXT")).font(.caption2.bold()).foregroundStyle(Color.textSecondary)
+                        .padding(.top, 12).padding(.bottom, 2)
+                    ForEach(Array(upcoming.enumerated()), id: \.offset) { _, e in epgRow(e) }
+                }
+            }
+        }
     }
 
     private var catchupDialog: some View {

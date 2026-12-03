@@ -115,7 +115,10 @@ struct VodScreen: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 14)], alignment: .leading, spacing: 16) {
-                        ForEach(list) { item in PosterCard(item: item) { onClick(item) } }
+                        ForEach(Array(list.enumerated()), id: \.element.id) { idx, item in
+                            PosterCard(item: item) { onClick(item) }
+                                .onAppear { prefetchAhead(list, from: idx) }
+                        }
                     }
                     .padding(14)
                 }
@@ -123,14 +126,23 @@ struct VodScreen: View {
         }
     }
 
+    /// Warm the next few posters' covers so they're decoded before you scroll to
+    /// them — makes the grid feel like it loads instantly. PosterCard decodes at
+    /// 180pt, so prefetch at the same target.
+    private func prefetchAhead(_ list: [VodItem], from idx: Int) {
+        let upper = min(idx + 13, list.count)
+        guard idx + 1 < upper else { return }
+        let urls = list[(idx + 1)..<upper].compactMap { $0.poster?.nonBlank }
+        RemoteImageModel.prefetch(urls: urls, targetPixels: 180 * UIScreen.main.scale)
+    }
+
     private var categoryGrid: some View {
         let shown = categories.filter { (counts[$0.id] ?? 0) > 0 }
-        // Fixed 4-column grid with a WIDE gap on both axes, so every category is a
-        // clearly separated framed card with air around it — never touching or
-        // merging into its neighbours.
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 24), count: 4)
+        // Fixed 4-column grid with a modest gap on both axes — each category stays a
+        // clearly separated framed card (border + shadow), just closer together.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 4)
         return ScrollView {
-            LazyVGrid(columns: columns, spacing: 24) {
+            LazyVGrid(columns: columns, spacing: 14) {
                 categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
                     openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
                 }
@@ -138,7 +150,7 @@ struct VodScreen: View {
                     categoryCard(cat.name, counts[cat.id] ?? 0, index: i + 1, catId: cat.id) { openTapped(cat) }
                 }
             }
-            .padding(20)
+            .padding(14)
         }
     }
 
