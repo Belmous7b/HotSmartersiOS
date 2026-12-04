@@ -82,10 +82,16 @@ workflows:
       - name: Fetch signing files & set up keychain
         script: |
           set -e
+          keychain initialize
+          # Generate a fresh private key and hand it to fetch-signing-files so the
+          # CLI can CREATE a new iOS Distribution certificate from it. Without a
+          # key it fails with "Cannot save Signing Certificates without certificate
+          # private key" (the account has no cert with a local private key yet).
+          openssl genrsa -out /tmp/cert_key.pem 2048
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
+            --certificate-key=@file:/tmp/cert_key.pem \
             --create
-          keychain initialize
           keychain add-certificates
           xcode-project use-profiles
       - name: Build signed .ipa
