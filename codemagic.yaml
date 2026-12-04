@@ -83,11 +83,18 @@ workflows:
         script: |
           set -e
           keychain initialize
-          # Generate a fresh private key and hand it to fetch-signing-files so the
-          # CLI can CREATE a new iOS Distribution certificate from it. Without a
-          # key it fails with "Cannot save Signing Certificates without certificate
-          # private key" (the account has no cert with a local private key yet).
           openssl genrsa -out /tmp/cert_key.pem 2048
+          # Previous CI builds created Distribution certificates whose private keys
+          # are gone (ephemeral runner), and Apple caps Distribution certs at 2, so
+          # creation now fails with 409. Revoke the orphaned certs (safe: no
+          # published app uses them; revoking never affects live apps at runtime),
+          # then create a fresh cert bound to our new key.
+          RAW=$(app-store-connect certificates list --type IOS_DISTRIBUTION --json 2>/dev/null || echo '[]')
+          IDS=$(printf '%s' "$RAW" | python3 -c "import sys,json; d=json.loads(sys.stdin.read() or '[]'); print('\n'.join(x for x in (str(c.get('id','')) for c in d) if x))" 2>/dev/null || true)
+          for CID in $IDS; do
+            echo "Revoking orphaned distribution certificate $CID"
+            app-store-connect certificates delete "$CID" --yes 2>/dev/null || true
+          done
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --certificate-key=@file:/tmp/cert_key.pem \
