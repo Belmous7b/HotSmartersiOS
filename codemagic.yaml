@@ -64,12 +64,12 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.hotsmarters.player
+        bundle_identifier: com.hotsmarters.player.P2BJVZHPUF
       xcode: latest
       vars:
         XCODE_WORKSPACE: "HotSmartersiOS.xcworkspace"
         XCODE_SCHEME: "HotSmartersiOS"
-        BUNDLE_ID: "com.hotsmarters.player"
+        BUNDLE_ID: "com.hotsmarters.player.P2BJVZHPUF"
     scripts:
       - name: Install XcodeGen & generate the project
         script: |
