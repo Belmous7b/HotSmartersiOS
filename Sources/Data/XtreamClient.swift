@@ -47,7 +47,10 @@ final class XtreamClient {
                 // Canonical Xtream live format. VLC (the live player) decodes MPEG-TS
                 // natively, so we use the always-available .ts endpoint.
                 url: "\(host)/live/\(username.urlEncoded)/\(password.urlEncoded)/\(id).ts",
-                tvgId: nil,
+                // Keep the panel's EPG channel id so the UI can show an EPG badge
+                // on channels that are mapped to guide data. (Short EPG itself is
+                // still fetched by stream_id, so this doesn't change playback.)
+                tvgId: o.optString("epg_channel_id").nonBlank,
                 archive: o.optInt("tv_archive") == 1 || o.optInt("tv_archive_duration") > 0
             )
         }

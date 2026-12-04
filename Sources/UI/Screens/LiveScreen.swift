@@ -557,10 +557,7 @@ struct LiveScreen: View {
                 Text(ch.name).font(.footnote).fontWeight(selected ? .bold : .regular)
                     .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if ch.archive {
-                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.hotRed).padding(4).background(Color.hotRed.opacity(0.15), in: Circle())
-                }
+                metaBadges(tvgId: ch.tvgId, archive: ch.archive)
             }
             .padding(.horizontal, 12).padding(.vertical, 13)
             .background(selected ? Color.hotRed.opacity(0.18) : .clear)
@@ -659,22 +656,43 @@ struct LiveScreen: View {
         .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
 
+    /// A channel has EPG when it carries an EPG channel id (Xtream `epg_channel_id`
+    /// or M3U `tvg-id`) AND a guide source exists (the Xtream panel always has one;
+    /// an M3U needs an EPG URL).
+    private func hasEpg(_ tvgId: String?) -> Bool {
+        guard let t = tvgId?.nonBlank, !t.isEmpty else { return false }
+        return isXtream || repo.epgUrl != nil
+    }
+
+    /// EPG badge (if the channel has guide data) + catch-up badge (if it supports
+    /// archive). Both show side by side when a channel has both.
+    @ViewBuilder private func metaBadges(tvgId: String?, archive: Bool) -> some View {
+        if hasEpg(tvgId) {
+            Image(systemName: "calendar")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Color.hotOrange)
+                .padding(4)
+                .background(Color.hotOrange.opacity(0.15), in: Circle())
+        }
+        if archive {
+            // Clean catch-up badge on channels that support it.
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Color.hotRed)
+                .padding(4)
+                .background(Color.hotRed.opacity(0.15), in: Circle())
+        }
+    }
+
     private func channelRow(_ row: Row) -> some View {
         let selected = cur?.id == row.id
         return Button {
             if selected { fullscreen = true } else { selectRow(row) }
         } label: {
-            HStack {
+            HStack(spacing: 6) {
                 Text(row.name).font(.footnote).fontWeight(selected ? .bold : .regular)
                     .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                if row.archive {
-                    // Clean catch-up badge on channels that support it.
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.hotRed)
-                        .padding(4)
-                        .background(Color.hotRed.opacity(0.15), in: Circle())
-                }
+                metaBadges(tvgId: row.tvgId, archive: row.archive)
             }
             .padding(.horizontal, 12).padding(.vertical, 14)
             .background(selected ? Color.hotRed.opacity(0.18) : .clear)
