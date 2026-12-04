@@ -94,16 +94,15 @@ workflows:
           xcode-project build-ipa \
             --workspace "$XCODE_WORKSPACE" \
             --scheme "$XCODE_SCHEME"
+      - name: Upload to App Store Connect
+        script: |
+          set -e
+          # The hotsmarters_api integration injects the API key / key id / issuer
+          # id as env vars, which app-store-connect reads automatically — no keys
+          # in this file. This uploads the build; you submit for review yourself.
+          IPA=$(find build/ios/ipa -name '*.ipa' | head -1)
+          echo "Uploading $IPA"
+          app-store-connect publish --path "$IPA"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        # Inherited from the "hotsmarters_api" integration above; referenced
-        # explicitly so the validator sees the auth. No secrets in this file —
-        # these env vars are injected by Codemagic from the stored .p8 key.
-        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_identifier: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
-        auto_publish: false        # uploads the build; you submit for review yourself
-        submit_to_testflight: false
