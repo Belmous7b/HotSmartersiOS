@@ -101,17 +101,15 @@ workflows:
             --create
           keychain add-certificates
           xcode-project use-profiles
-      - name: Bump build number above the last uploaded one
+      - name: Set a unique, always-increasing build number
         script: |
           set -e
-          # Apple requires each uploaded build to have a higher CFBundleVersion.
-          # Read the latest build number already in App Store Connect and set the
-          # Info.plist one step higher so re-uploads never collide.
-          LATEST=$(app-store-connect get-latest-app-store-build-number 6842747663 2>/dev/null || echo "0")
-          case "$LATEST" in ''|*[!0-9]*) LATEST=0 ;; esac
-          NEW=$((LATEST + 1))
-          echo "Latest uploaded build: $LATEST -> setting CFBundleVersion to $NEW"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NEW" Info.plist
+          # Use the current Unix timestamp as CFBundleVersion: it is always unique
+          # and strictly higher than any previous upload, so App Store Connect can
+          # never reject it as a duplicate build number.
+          BN=$(date +%s)
+          echo "Setting CFBundleVersion to $BN"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BN" Info.plist
       - name: Build signed .ipa
         script: |
           set -e
