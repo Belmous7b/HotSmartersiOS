@@ -30,6 +30,11 @@
 	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- Landscape-only, dense TV-style layout: run full screen so iPad can't put
+	     the app into Split View / Slide Over (a narrow column would break the
+	     side rail + preview + guide layout). -->
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>NSPhotoLibraryUsageDescription</key>
