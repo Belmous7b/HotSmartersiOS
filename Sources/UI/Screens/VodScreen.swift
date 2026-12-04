@@ -125,19 +125,23 @@ struct VodScreen: View {
 
     private var categoryGrid: some View {
         let shown = categories.filter { (counts[$0.id] ?? 0) > 0 }
-        // Fixed 4-column grid with a modest gap on both axes — each category stays a
-        // clearly separated framed card (border + shadow), just closer together.
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 4)
-        return ScrollView {
-            LazyVGrid(columns: columns, spacing: 14) {
-                categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
-                    openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
+        // Column count scales with the available width: 4 on iPhone, more on the
+        // wider iPad — each category still a clearly separated framed card. Never
+        // fewer than 4 so the iPhone layout is unchanged.
+        return GeometryReader { geo in
+            let columnCount = max(4, Int(geo.size.width / 210))
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: columnCount)
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 14) {
+                    categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
+                        openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
+                    }
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { i, cat in
+                        categoryCard(cat.name, counts[cat.id] ?? 0, index: i + 1, catId: cat.id) { openTapped(cat) }
+                    }
                 }
-                ForEach(Array(shown.enumerated()), id: \.element.id) { i, cat in
-                    categoryCard(cat.name, counts[cat.id] ?? 0, index: i + 1, catId: cat.id) { openTapped(cat) }
-                }
+                .padding(14)
             }
-            .padding(14)
         }
     }
 
