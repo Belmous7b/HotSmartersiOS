@@ -99,5 +99,11 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
+        # Inherited from the "hotsmarters_api" integration above; referenced
+        # explicitly so the validator sees the auth. No secrets in this file —
+        # these env vars are injected by Codemagic from the stored .p8 key.
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_identifier: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         auto_publish: false        # uploads the build; you submit for review yourself
         submit_to_testflight: false
