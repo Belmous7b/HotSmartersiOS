@@ -62,9 +62,9 @@ workflows:
     integrations:
       app_store_connect: hotsmarters_api
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.hotsmarters.player.P2BJVZHPUF
+      # No ios_signing block: that auto-fetch only looks for an EXISTING profile
+      # and fails before our script runs. We create the cert + profile ourselves
+      # with "fetch-signing-files --create" below, using the integration's creds.
       xcode: latest
       vars:
         XCODE_WORKSPACE: "HotSmartersiOS.xcworkspace"
