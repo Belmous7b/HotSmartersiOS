@@ -97,7 +97,7 @@ workflows:
             IDS=$(printf '%s' "$RAW" | python3 -c "import sys,json; d=json.loads(sys.stdin.read() or '[]'); print('\n'.join(x for x in (str(c.get('id','')) for c in d) if x))" 2>/dev/null || true)
             for CID in $IDS; do
               echo "Clearing distribution certificate $CID ($CTYPE)"
-              app-store-connect certificates delete "$CID" --yes || echo "  (could not delete $CID - revoke it manually in the Developer portal)"
+              app-store-connect certificates delete "$CID" || echo "  (could not delete $CID - revoke it manually in the Developer portal)"
             done
           done
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
