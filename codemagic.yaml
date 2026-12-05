@@ -89,11 +89,16 @@ workflows:
           # creation now fails with 409. Revoke the orphaned certs (safe: no
           # published app uses them; revoking never affects live apps at runtime),
           # then create a fresh cert bound to our new key.
-          RAW=$(app-store-connect certificates list --type IOS_DISTRIBUTION --json 2>/dev/null || echo '[]')
-          IDS=$(printf '%s' "$RAW" | python3 -c "import sys,json; d=json.loads(sys.stdin.read() or '[]'); print('\n'.join(x for x in (str(c.get('id','')) for c in d) if x))" 2>/dev/null || true)
-          for CID in $IDS; do
-            echo "Revoking orphaned distribution certificate $CID"
-            app-store-connect certificates delete "$CID" --yes 2>/dev/null || true
+          # API-created distribution certs are type DISTRIBUTION (Apple Distribution,
+          # platform "All"); older ones are IOS_DISTRIBUTION. Clear both so --create
+          # always has room under Apple's 2-cert cap.
+          for CTYPE in DISTRIBUTION IOS_DISTRIBUTION; do
+            RAW=$(app-store-connect certificates list --type "$CTYPE" --json 2>/dev/null || echo '[]')
+            IDS=$(printf '%s' "$RAW" | python3 -c "import sys,json; d=json.loads(sys.stdin.read() or '[]'); print('\n'.join(x for x in (str(c.get('id','')) for c in d) if x))" 2>/dev/null || true)
+            for CID in $IDS; do
+              echo "Clearing distribution certificate $CID ($CTYPE)"
+              app-store-connect certificates delete "$CID" --yes 2>/dev/null || true
+            done
           done
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
