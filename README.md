@@ -1,6 +1,6 @@
 # Hot Smarters — iOS
 
-A native **iOS (Swift / SwiftUI)** 1:1 clone of the Android IPTV app **Hot Smarters**
+A native **iOS (Swift / SwiftUI)** 1:1 clone of the Android media-player app **Hot Smarters**
 (`HotSmartersUltra`). It streams **Live TV, Movies (VOD) and Series** from an Xtream
 Codes login or an M3U URL, enriched with **TMDB** metadata, gated by the activation
 panel at `https://hotsmarters.app`, keyed by a stable device MAC + 6‑digit key.
@@ -52,7 +52,7 @@ HotSmartersiOS/
 
 - **Video:** `AVPlayer` via `AVPlayerViewController` gives native controls, scrubbing
   and embedded audio/subtitle track selection. Streams carry the VLC
-  `User-Agent` (many IPTV servers reject unknown clients). Resume position, silent
+  `User-Agent` (many stream servers reject unknown clients). Resume position, silent
   auto‑reconnect, keep‑awake and auto‑play‑next are handled in `PlayerController`.
 - **External subtitles:** OpenSubtitles fetch + on‑screen overlay with ±0.5s time‑shift.
 - **Activation / panel:** identical JSON contract (`/api/activate`, `/api/app-playlists`,

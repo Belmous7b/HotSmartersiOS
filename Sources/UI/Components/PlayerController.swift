@@ -3,7 +3,7 @@ import AVKit
 import Combine
 import UIKit
 
-/// Owns the AVPlayer and all IPTV-tuned behaviour: custom VLC User-Agent, resume,
+/// Owns the AVPlayer and all stream-tuned behaviour: custom VLC User-Agent, resume,
 /// silent auto-reconnect, keep-awake, progress reporting, and an external-subtitle
 /// overlay with time-shift. The equivalent of the Android ExoPlayer `VideoPlayer`.
 @MainActor

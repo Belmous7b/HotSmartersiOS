@@ -92,6 +92,7 @@ final class ContentRepository: ObservableObject {
            !(snap.live.isEmpty && snap.movies.isEmpty && snap.series.isEmpty) {
             applySnapshot(snap, playlist)
             loadProgress = LoadProgress(stage: "done", live: snap.live.count, movies: snap.movies.count, series: snap.series.count)
+            backgroundExpiryCheck(playlist)
             return true
         }
 
@@ -102,14 +103,18 @@ final class ContentRepository: ObservableObject {
             let client = XtreamClient(rawHost: host, username: playlist.username, password: playlist.password)
             if await client.authenticate() {
                 ExpiryStore.set(playlist.id, client.expiresAtMs)
+                reportLine(playlist, client, ok: true)
                 await loadFromXtream(client, label: playlist.name)
                 ok = true
+            } else {
+                reportLine(playlist, client, ok: false)
             }
         case .m3u:
             let active = playlist.activeHostValue()
             let effectiveUrl = active.isEmpty ? playlist.url : swapHost(playlist.url, active)
             if let xc = xtreamFromM3uUrl(effectiveUrl), await xc.authenticate() {
                 ExpiryStore.set(playlist.id, xc.expiresAtMs)
+                reportLine(playlist, xc, ok: true)
                 await loadFromXtream(xc, label: playlist.name)
                 ok = true
             } else if let body = await Http.getString(effectiveUrl) {
@@ -162,6 +167,53 @@ final class ContentRepository: ObservableObject {
     }
 
     private func resetDemoFlags() { demoLive = false; demoMovies = false; demoSeries = false }
+
+    // MARK: - Line expiry report (panel "Line expiry" page) — mirrors Android LineReporter
+
+    /// Report this line's expiry to the panel after a login (see `LineReporter`). A
+    /// failed login is reported only when the server explicitly rejected the
+    /// credentials (denied), never on a network error.
+    private func reportLine(_ playlist: Playlist, _ client: XtreamClient, ok: Bool) {
+        if !ok && !client.denied { return }
+        LineReporter.report(playlistId: playlist.id, host: client.host, username: client.username,
+                            expiresAtMs: ok ? client.expiresAtMs : nil, denied: !ok)
+    }
+
+    /// A playlist opened from the on-disk cache doesn't log in to its line, so its
+    /// stored date could go stale. At most every 12 h, do one auth-only check in the
+    /// background (no content download) — it updates the local date and reports it.
+    private func backgroundExpiryCheck(_ playlist: Playlist) {
+        if playlist.type == .website || !LineReporter.isDue(playlist.id) { return }
+        LineReporter.markChecked(playlist.id)
+        Task.detached { await ContentRepository.shared.refreshExpiry(playlist) }
+    }
+
+    /// Auth-only refresh of a playlist's expiry (no content download). Updates the
+    /// local date and reports it to the panel. Runs off the main actor.
+    nonisolated func refreshExpiry(_ playlist: Playlist) async {
+        let client: XtreamClient?
+        switch playlist.type {
+        case .xtream:
+            let host = playlist.activeHostValue().isEmpty ? playlist.host : playlist.activeHostValue()
+            client = XtreamClient(rawHost: host, username: playlist.username, password: playlist.password)
+        case .m3u:
+            let active = playlist.activeHostValue()
+            let effectiveUrl = active.isEmpty ? playlist.url : swapHost(playlist.url, active)
+            client = xtreamFromM3uUrl(effectiveUrl)
+        case .website:
+            client = nil
+        }
+        guard let c = client else { return }
+        let ok = await c.authenticate()
+        if ok {
+            ExpiryStore.set(playlist.id, c.expiresAtMs)
+            LineReporter.report(playlistId: playlist.id, host: c.host, username: c.username,
+                                expiresAtMs: c.expiresAtMs, denied: false)
+        } else if c.denied {
+            LineReporter.report(playlistId: playlist.id, host: c.host, username: c.username,
+                                expiresAtMs: nil, denied: true)
+        }
+    }
 
     /// Load the bundled demo bouquet straight into the published arrays. No
     /// network — instant and always populated.
@@ -230,14 +282,14 @@ final class ContentRepository: ObservableObject {
         }
     }
 
-    private func swapHost(_ url: String, _ newBase: String) -> String {
+    nonisolated private func swapHost(_ url: String, _ newBase: String) -> String {
         guard var comps = URLComponents(string: url), let scheme = comps.scheme, let host = comps.host else { return url }
         let authority = "\(scheme)://\(host)\(comps.port.map { ":\($0)" } ?? "")"
         let base = newBase.lowercased().hasPrefix("http") ? newBase.trimmingTrailingSlash() : "http://\(newBase.trimmingTrailingSlash())"
         return url.replacingOccurrences(of: authority, with: base)
     }
 
-    private func xtreamFromM3uUrl(_ url: String) -> XtreamClient? {
+    nonisolated private func xtreamFromM3uUrl(_ url: String) -> XtreamClient? {
         guard let comps = URLComponents(string: url),
               let user = comps.queryItems?.first(where: { $0.name == "username" })?.value?.nonBlank,
               let pass = comps.queryItems?.first(where: { $0.name == "password" })?.value?.nonBlank,

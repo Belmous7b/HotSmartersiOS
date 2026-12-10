@@ -12,6 +12,9 @@ final class XtreamClient {
     /// This line's expiry (epoch ms), captured on authenticate(); nil = never expires.
     private(set) var expiresAtMs: Int64?
 
+    /// True when the server answered and explicitly rejected this login (auth = 0).
+    private(set) var denied = false
+
     init(rawHost: String, username: String, password: String) {
         self.host = XtreamClient.normalize(rawHost)
         self.username = username
@@ -20,11 +23,13 @@ final class XtreamClient {
     }
 
     func authenticate() async -> Bool {
+        denied = false
         guard let body = await Http.getString(api),
               let info = JSON.object(body)?.optObject("user_info") else { return false }
         let auth = JSON.string(info["auth"])
         let status = info.optString("status")
         let ok = auth == "1" || status.caseInsensitiveCompare("Active") == .orderedSame
+        if !ok && auth == "0" { denied = true }
         if ok {
             if !info.isNull("exp_date") {
                 if let secs = Int64(info.optString("exp_date")), secs > 0 {

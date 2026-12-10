@@ -60,7 +60,7 @@ enum ThumbnailDiskCache {
     }
 }
 
-/// Image-only URLSession. IPTV poster servers are often slow and flaky, so keep the
+/// Image-only URLSession. Poster servers are often slow and flaky, so keep the
 /// per-host connection count modest and the timeouts short — a stuck request frees
 /// its slot quickly instead of blocking the whole queue.
 private let imageSession: URLSession = {

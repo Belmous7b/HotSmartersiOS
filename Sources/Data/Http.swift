@@ -1,7 +1,7 @@
 import Foundation
 
 /// Networking layer mirroring the Android `Http` object.
-/// - Sends the widely-accepted VLC User-Agent (many IPTV servers reject unknown clients).
+/// - Sends the widely-accepted VLC User-Agent (many stream servers reject unknown clients).
 /// - A long-timeout client for content, a short one (~8s) for panel/control calls so
 ///   launch never hangs.
 /// - Cleartext HTTP is allowed via `NSAppTransportSecurity` in Info.plist.

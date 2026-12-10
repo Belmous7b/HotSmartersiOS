@@ -79,7 +79,7 @@ enum TmdbClient {
         return nil
     }
 
-    /// Strips IPTV tags/quality/brackets/prefixes so the title matches TMDB search.
+    /// Strips stream tags/quality/brackets/prefixes so the title matches TMDB search.
     private static func clean(_ title: String) -> String {
         var t = title
         let subs: [(String, String)] = [

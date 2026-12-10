@@ -1,5 +1,5 @@
 # CocoaPods — adds the VLC media engine (MobileVLCKit) so Live TV can play
-# MPEG-TS / HLS / any-codec IPTV streams that Apple's AVPlayer refuses.
+# MPEG-TS / HLS / any-codec live/VOD streams that Apple's AVPlayer refuses.
 # CI runs `xcodegen generate` first (creates the .xcodeproj), then `pod install`
 # (creates HotSmartersiOS.xcworkspace), then builds the workspace.
 platform :ios, '16.0'
