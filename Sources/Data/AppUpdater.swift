@@ -24,8 +24,10 @@ enum AppUpdater {
         let base = ApiKeys.panel.hasSuffix("/") ? String(ApiKeys.panel.dropLast()) : ApiKeys.panel
         guard let body = await Http.getString("\(base)/api/app-version"), let o = JSON.object(body) else { return nil }
         let code = o.optLong("versionCode")
-        // Prefer an iOS/App Store URL; fall back to apkUrl field used by Android.
-        let url = (o.optString("iosUrl").nonBlank ?? o.optString("appStoreUrl").nonBlank ?? o.optString("apkUrl")).trimmingCharacters(in: .whitespaces)
+        // iOS must ONLY ever point to the App Store — never an APK / sideload link
+        // (`apkUrl`), which Apple rejects. If the panel has no iOS/App Store URL for
+        // this app, show no update prompt at all.
+        let url = (o.optString("iosUrl").nonBlank ?? o.optString("appStoreUrl").nonBlank ?? "").trimmingCharacters(in: .whitespaces)
         if url.isEmpty || code <= currentCode() { return nil }
         return Info(versionCode: code, versionName: o.optString("versionName").trimmingCharacters(in: .whitespaces),
                     url: url, notes: o.optString("notes").trimmingCharacters(in: .whitespaces),
