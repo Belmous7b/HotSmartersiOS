@@ -13,16 +13,22 @@ extension Color {
         )
     }
 
-    static let hotRed = Color(hex: 0xE50914)        // signature crimson
-    static let hotOrange = Color(hex: 0xE50914)     // secondary accent (same crimson)
+    // Exact values from the Android theme (Color.kt). The brand crimson is #E50926
+    // everywhere — the lighter #FF334B / #E50914 reds read as PINK on the dark theme,
+    // which must never appear in the app.
+    static let hotRed = Color(hex: 0xE50926)        // signature crimson (buttons, primary actions)
+    static let hotOrange = Color(hex: 0xE50926)     // secondary accent (same crimson)
+    static let hotRedFocus = Color(hex: 0xE50926)   // active / selected / focus highlights
 
-    static let darkBg = Color(hex: 0x080808)        // main background — near-black
-    static let darkBg2 = Color(hex: 0x121212)       // top bars / panels
-    static let darkSurface = Color(hex: 0x1A1A1A)   // cards & surfaces
-    static let darkSurface2 = Color(hex: 0x222222)  // elevated surfaces
+    static let darkBg = Color(hex: 0x09090B)        // main background — deep black canvas
+    static let darkBg2 = Color(hex: 0x111114)       // top bars / panels
+    static let darkSurface = Color(hex: 0x18181D)   // cards & surfaces
+    static let darkSurface2 = Color(hex: 0x222229)  // elevated surfaces
     static let textPrimary = Color.white
-    static let textSecondary = Color(hex: 0xA3A3A3) // muted gray
-    static let dividerColor = Color(hex: 0x2A2A2A)
+    static let textSecondary = Color(hex: 0xA1A1AA) // soft gray
+    static let textMuted = Color(hex: 0x666670)     // least-important info
+    static let dividerColor = Color(hex: 0x26262D)  // subtle dividers / card borders
+    static let demoAmber = Color(hex: 0xF1C40F)     // "Demo / Sample content" labelling
 }
 
 // MARK: - Shared visual language (gradients, glass, glow)
