@@ -145,55 +145,56 @@ struct VodScreen: View {
         }
     }
 
+    /// APK `CategoryCard`: a flat surface card with a poster "fan" — three covers
+    /// overlapping on a soft red glow (sides tilted ±6°, centre in front), then the
+    /// name and a red count pill.
     private func categoryCard(_ name: String, _ count: Int, index: Int, catId: String, action: @escaping () -> Void) -> some View {
         let accent: Color = index % 2 == 0 ? .hotRed : .hotOrange
         let posters = catPosters[catId] ?? []
-        let fallbackIcon = unitLabel == "series" ? "rectangle.stack.fill" : "film.fill"
         return Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 4) {
-                    ForEach(0..<3, id: \.self) { i in
-                        // Anchor each poster cell to a flexible Color.clear and draw
-                        // the artwork as a CLIPPED OVERLAY. The image can't drive the
-                        // cell's width, so three posters always share the card's width
-                        // evenly and the card never grows wider than its grid column
-                        // (which was pushing the whole row off both screen edges).
-                        Color.clear
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 96)
-                            .overlay {
-                                ZStack {
-                                    Color.darkBg
-                                    if i < posters.count {
-                                        // Tiny preview cells — decode small so the 4-column
-                                        // category grid stays light and scrolls fast.
-                                        RemoteImage(url: posters[i], contentMode: .fill, maxPixel: 120)
-                                    } else {
-                                        Image(systemName: fallbackIcon)
-                                            .font(.title3)
-                                            .foregroundStyle(Color.textSecondary.opacity(0.4))
-                                    }
-                                }
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack {
+                    RadialGradient(colors: [accent.opacity(0.20), .clear], center: .center, startRadius: 0, endRadius: 90)
+                    fanPoster(posters, 1, dx: -44)
+                    fanPoster(posters, 2, dx: 44)
+                    fanPoster(posters, 0, dx: 0)
                 }
-                Text(name).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
-                Text("\(count) \(unit)").font(.caption.bold()).foregroundStyle(accent)
+                .frame(maxWidth: .infinity)
+                .frame(height: 104)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                Text(name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                    .padding(.top, 6)
+                Text("\(count) \(unit)")
+                    .font(.system(size: 12, weight: .bold)).foregroundStyle(accent)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(accent.opacity(0.14), in: Capsule())
+                    .padding(.top, 4)
             }
-            .padding(10)
-            .frame(maxWidth: .infinity)
-            .background(LinearGradient.brandCard)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            // A clear border + soft drop shadow so each category reads as its own
-            // framed, lifted card instead of blending into the neighbouring cards.
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.45), radius: 8, x: 0, y: 3)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.darkSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.07), lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func fanPoster(_ posters: [String], _ i: Int, dx: CGFloat) -> some View {
+        let centre = i == 0
+        let url: String? = i < posters.count ? posters[i] : nil
+        ZStack {
+            Color.darkBg
+            if let url = url, !url.isEmpty {
+                RemoteImage(url: url, contentMode: .fill, maxPixel: 160)
+            }
+        }
+        .frame(width: centre ? 66 : 58, height: centre ? 98 : 86)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .shadow(color: .black.opacity(0.55), radius: centre ? 8 : 3, x: 0, y: centre ? 4 : 2)
+        .rotationEffect(.degrees(centre ? 0 : (dx < 0 ? -6 : 6)))
+        .offset(x: dx, y: centre ? 0 : 6)
     }
 
     private func openTapped(_ cat: Category) {

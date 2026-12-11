@@ -31,6 +31,7 @@ struct LiveScreen: View {
     @State private var catchupList: [EpgProgramme]?
     @State private var catchupLoading = false
     @State private var showEpgDialog = false
+    @State private var catCounts: [String: Int] = [:]
 
     // Fullscreen channel overlay + zapping (CHANNEL_OVERLAY_SPEC)
     @State private var fsListVisible = false
@@ -99,7 +100,7 @@ struct LiveScreen: View {
                 content
             }
         }
-        .background(Color.darkBg)
+        // Transparent — the parent HomeScreen supplies the branded backdrop (APK look).
         .fullScreenCover(isPresented: $fullscreen) { fullscreenPlayer }
         .appDialog(isPresented: $showFavDialog) {
             if let c = cur {
@@ -114,6 +115,7 @@ struct LiveScreen: View {
         .appDialog(isPresented: $showCatchup) { catchupDialog }
         .appDialog(isPresented: $showEpgDialog) { epgDialog }
         .task { setup() }
+        .onChange(of: repo.live.count) { _ in rebuildCounts() }
         .onChange(of: cur?.id) { _ in loadEpgAndPreview() }
         .onChange(of: refreshTick) { _ in reloadFavs() }   // favorite dialog path
         .onDisappear { player.teardown() }
@@ -121,15 +123,28 @@ struct LiveScreen: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Button { searchOpen.toggle() } label: { Image(systemName: "magnifyingglass").foregroundStyle(.white) }
+            HStack(spacing: 8) {
+                Button { searchOpen.toggle() } label: {
+                    Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 36, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 topChip(tr("Live"), mode == .channels) { mode = .channels }
                 topChip(tr("Favorites"), mode == .favorites) { mode = .favorites }
                 topChip(tr("Folders"), mode == .folders) { mode = .folders }
                 Spacer()
+                Button { Task { await repo.refresh(); rebuildCounts() } } label: {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 40, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button { if cur != nil { fullscreen = true } } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 40, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 8).padding(.vertical, 6)
-            .background(Color.darkSurface)
+            .padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 6)
             if searchOpen { SearchField(query: $query).padding(.horizontal, 8).padding(.vertical, 4) }
 
             if mode == .folders && customFolders.isEmpty {
@@ -138,16 +153,15 @@ struct LiveScreen: View {
             } else {
                 // Channels/Folders: categories | channel list | preview+guide.
                 // Favorites has no categories, so it's a single channel column + preview.
-                HStack(spacing: 0) {
+                HStack(spacing: 10) {
                     if mode != .favorites {
-                        leftPane.frame(width: 138)
-                        Rectangle().fill(Color.dividerColor).frame(width: 1)
+                        leftPane.frame(width: 150)
                     }
-                    middlePane.frame(width: mode == .favorites ? 300 : 192)
-                    Rectangle().fill(Color.dividerColor).frame(width: 1)
+                    middlePane.frame(width: mode == .favorites ? 300 : 206)
                     // Preview + guide take all remaining width, so the video is bigger.
                     rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .padding(.horizontal, 8).padding(.bottom, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -155,13 +169,15 @@ struct LiveScreen: View {
     }
 
     private var leftPane: some View {
+        VStack(spacing: 0) {
+        paneHeader(mode == .folders ? tr("Folders").uppercased() : tr("Categories").uppercased())
         ScrollView {
-            LazyVStack(spacing: 0) {
+            LazyVStack(spacing: 2) {
                 switch mode {
                 case .channels:
-                    menuRow(tr("All"), selectedCat == nil) { selectedCat = nil }
+                    menuRow(tr("All"), selectedCat == nil, count: repo.live.count) { selectedCat = nil }
                     ForEach(repo.liveCategories) { c in
-                        menuRow(c.name, selectedCat == c.id) {
+                        menuRow(c.name, selectedCat == c.id, count: catCounts[c.id]) {
                             if isLockedCategory(c.name) && !unlocked.contains(c.id) { pendingCat = c } else { selectedCat = c.id }
                         }
                     }
@@ -171,25 +187,47 @@ struct LiveScreen: View {
                     Text("Favorites").font(.caption).foregroundStyle(Color.textSecondary).padding()
                 }
             }
+            .padding(.horizontal, 6).padding(.vertical, 6)
         }
-        // Categories column is a shade DARKER than the channel column so the two
-        // frames read as separate panels instead of one merged list.
-        .background(Color.darkBg)
+        }
+        .livePanel()
     }
 
     private var middlePane: some View {
-        Group {
-            if rows.isEmpty {
-                Text("Empty").foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        let list = rows
+        let pos = (list.firstIndex { $0.id == cur?.id }).map { $0 + 1 } ?? 0
+        return VStack(spacing: 0) {
+            paneHeader(tr("Channels").uppercased(), trailing: list.isEmpty ? nil : "\(pos) / \(list.count)")
+            if list.isEmpty {
+                Text(tr("Nothing here.")).font(.footnote).foregroundStyle(Color.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { row in channelRow(row) }
+                    LazyVStack(spacing: 2) {
+                        ForEach(list) { row in channelRow(row) }
                     }
+                    .padding(.horizontal, 6).padding(.vertical, 6)
                 }
             }
         }
-        .background(Color.darkSurface)
+        .livePanel()
+    }
+
+    /// APK panel header: a short crimson bar, a spaced uppercase title and an
+    /// optional counter on the right ("1 / 10928").
+    private func paneHeader(_ title: String, trailing: String? = nil) -> some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2).fill(Color.hotRed).frame(width: 3, height: 15)
+            Text(title).font(.system(size: 12, weight: .bold)).kerning(0.8)
+                .foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+            Spacer(minLength: 4)
+            if let t = trailing {
+                Text(t).font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(Color.textSecondary).lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 11)
+        .overlay(Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1), alignment: .bottom)
     }
 
     private var rightPane: some View {
@@ -198,7 +236,7 @@ struct LiveScreen: View {
         // there is never any empty black space under the guide.
         GeometryReader { geo in
             let previewH = min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.70)
-            VStack(spacing: 0) {
+            VStack(spacing: 10) {
                 previewBox
                     .frame(height: previewH)
                 epgPanel
@@ -211,13 +249,6 @@ struct LiveScreen: View {
             // an empty margin — they take the video/guide colour instead. Every
             // control and label stays inside the safe area, so the camera can never
             // cover anything and the preview keeps its exact size.
-            .background(
-                VStack(spacing: 0) {
-                    Color.black.frame(height: previewH)
-                    Color.darkBg
-                }
-                .ignoresSafeArea(edges: [.trailing, .bottom])
-            )
         }
     }
 
@@ -233,13 +264,11 @@ struct LiveScreen: View {
                 ctrlButton("arrow.clockwise") { reloadPreview() }
                 ctrlButton("arrow.up.left.and.arrow.down.right") { fullscreen = true }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
-            .background(LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.hotRed.opacity(0.55), lineWidth: 2))
-        .padding(6)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private var epgPanel: some View {
@@ -259,6 +288,7 @@ struct LiveScreen: View {
                     .buttonStyle(.plain)
                 }
             }
+            if let c = cur { liveChannelCard(c) }
             if !epg.isEmpty {
                 let nowItem = epg.first { $0.nowPlaying }
                 ScrollView(showsIndicators: false) {
@@ -278,23 +308,46 @@ struct LiveScreen: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                VStack(spacing: 10) {
-                    Spacer()
-                    Image(systemName: "tv").font(.largeTitle).foregroundStyle(Color.textSecondary.opacity(0.4))
-                    Text(!isXtream && repo.epgUrl == nil ? tr("No EPG source in this playlist.") : tr("No EPG data for this channel."))
-                        .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(!isXtream && repo.epgUrl == nil ? tr("No EPG source in this playlist.") : tr("No EPG data for this channel."))
+                    .font(.footnote).foregroundStyle(Color.textSecondary)
+                    .padding(.leading, 4)
+                Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glass(cornerRadius: 0, alpha: 0.5, border: false)
-        // Let the guide's glass surface reach the physical bottom edge (under the
-        // home-indicator inset) so there's no darker empty band beneath it. The
-        // text is top-aligned, so nothing important sits under the indicator.
-        .ignoresSafeArea(edges: .bottom)
+        .livePanel()
+    }
+
+    /// APK guide card: the channel logo, a red ● LIVE tag, its name and category.
+    private func liveChannelCard(_ c: LiveChannel) -> some View {
+        HStack(spacing: 12) {
+            RemoteImage(url: c.logo, contentMode: .fit, maxPixel: 120) {
+                ZStack { Color.darkSurface2; Image(systemName: "tv").foregroundStyle(Color.textSecondary) }
+            }
+            .frame(width: 58, height: 58)
+            .background(Color.black.opacity(0.35))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.hotRed, lineWidth: 1.5))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Circle().fill(Color.hotRed).frame(width: 7, height: 7)
+                    Text("LIVE").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.hotRed)
+                }
+                Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                if let g = c.group?.nonBlank {
+                    let gName = repo.liveCategories.first { $0.id == g }?.name ?? g
+                    Text(gName).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(
+            LinearGradient(colors: [Color.hotRed.opacity(0.16), Color.white.opacity(0.03)], startPoint: .leading, endPoint: .trailing),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func epgNowCard(_ e: EpgEntry) -> some View {
@@ -635,25 +688,45 @@ struct LiveScreen: View {
 
     private func topChip(_ label: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).font(.caption.weight(selected ? .bold : .medium))
+            Text(label).font(.system(size: 14, weight: selected ? .bold : .medium))
                 .foregroundStyle(selected ? .white : Color.textSecondary)
-                .padding(.horizontal, 16).padding(.vertical, 7)
-                .background(selected ? Color.hotRed : Color.darkSurface2.opacity(0.45))
-                .clipShape(Capsule())
+                .padding(.horizontal, 18).padding(.vertical, 8)
+                .background(selected ? Color.hotRed : Color.white.opacity(0.04), in: Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(selected ? 0 : 0.16), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
 
-    private func menuRow(_ name: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
+    private func menuRow(_ name: String, _ selected: Bool, count: Int? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(name).font(.footnote).fontWeight(selected ? .bold : .regular)
-                .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12).padding(.vertical, 15)
-                .background(selected ? Color.hotRed.opacity(0.18) : .clear)
+            HStack(spacing: 6) {
+                Text(name).font(.system(size: 14, weight: selected ? .bold : .regular))
+                    .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let n = count {
+                    Text(n > 9999 ? "9999+" : "\(n)")
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
+                        .foregroundStyle(selected ? .white : Color.textSecondary)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(selected ? Color.hotRed : Color.white.opacity(0.08), in: Capsule())
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 12)
+            .background(selectedRowBackground(selected))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
+    }
+
+    /// APK selected row: a rounded dark-red fill with a short crimson marker on the left.
+    @ViewBuilder private func selectedRowBackground(_ selected: Bool) -> some View {
+        if selected {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.hotRed.opacity(0.20))
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2).fill(Color.hotRed).frame(width: 3, height: 26)
+                }
+        }
     }
 
     /// A channel has EPG when it carries an EPG channel id (Xtream `epg_channel_id`
@@ -689,29 +762,46 @@ struct LiveScreen: View {
         return Button {
             if selected { fullscreen = true } else { selectRow(row) }
         } label: {
-            HStack(spacing: 6) {
-                Text(row.name).font(.footnote).fontWeight(selected ? .bold : .regular)
+            HStack(spacing: 10) {
+                RemoteImage(url: row.logo, contentMode: .fit, maxPixel: 80) {
+                    Image(systemName: "tv").font(.system(size: 13)).foregroundStyle(Color.textSecondary.opacity(0.6))
+                }
+                .frame(width: 36, height: 36)
+                .background(Color.white.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(selected ? Color.hotRed : Color.white.opacity(0.06), lineWidth: selected ? 1.5 : 1))
+                Text(row.name).font(.system(size: 14, weight: selected ? .bold : .regular))
                     .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 metaBadges(tvgId: row.tvgId, archive: row.archive)
             }
-            .padding(.horizontal, 12).padding(.vertical, 14)
-            .background(selected ? Color.hotRed.opacity(0.18) : .clear)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(selectedRowBackground(selected))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .overlay(Divider().background(Color.white.opacity(0.06)), alignment: .bottom)
     }
 
     private func ctrlButton(_ system: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: system).font(.system(size: 20)).foregroundStyle(tint)
-                .frame(width: 46, height: 46).glass(cornerRadius: 23, alpha: 0.45)
+            Image(systemName: system).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: 44, height: 44)
+                .background(Color.black.opacity(0.55), in: Circle())
+                .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
 
     // MARK: actions
 
+    private func rebuildCounts() {
+        var m: [String: Int] = [:]
+        for ch in repo.live { m[ch.group?.nonBlank ?? UNCATEGORIZED, default: 0] += 1 }
+        catCounts = m
+    }
+
     private func setup() {
+        rebuildCounts()
         folders = FavoritesStore.folders()
         favLive = FavoritesStore.items().filter { $0.kind == .live }
         if mode == .folders && selectedFolder == nil { selectedFolder = customFolders.first?.id }
@@ -780,5 +870,17 @@ struct LiveScreen: View {
     private func catchupTime(_ ms: Int64) -> String {
         let f = DateFormatter(); f.dateFormat = "EEE dd MMM • HH:mm"
         return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
+    }
+}
+
+
+private extension View {
+    /// APK Live panel: a rounded, translucent dark card with a hairline rim that
+    /// floats on the branded backdrop.
+    func livePanel() -> some View {
+        self
+            .background(Color(hex: 0x111114).opacity(0.72))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.05), lineWidth: 1))
     }
 }

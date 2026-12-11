@@ -7,7 +7,7 @@ import Foundation
 ///    water, sunset) shipped in `Sources/Resources`. Because they play from a
 ///    LOCAL file, a demo channel / movie / series starts **instantly** — no
 ///    network, no buffering, nothing to freeze or go blank.
-///  - Posters are tiny single-hop placeholders that cache after first view.
+///  - Posters use the same picsum seeds as the APK's demo playlist.
 ///
 /// A short finite clip is fine for "live": the live engine loops it so it
 /// behaves like a continuous channel.
@@ -39,40 +39,39 @@ enum DemoContent {
     private static var clips: [String] { [clipSky, clipWater, clipSunset] }
     private static func clip(_ i: Int) -> String { clips[(i - 1) % clips.count] }
 
-    // MARK: - Artwork (fast, cached placeholders, themed to the clip)
+    // MARK: - Artwork (same picsum seeds as the APK's demo playlist)
 
-    private static let clipColors = ["1E88E5", "00897B", "F4511E"]  // sky / water / sunset
-    private static func art(_ i: Int, _ size: String) -> String {
-        let bg = clipColors[(i - 1) % clipColors.count]
-        return "https://placehold.co/\(size)/\(bg)/ffffff.png?text=\(i)"
+    private static func art(_ seed: String, _ w: Int, _ h: Int) -> String {
+        "https://picsum.photos/seed/\(seed)/\(w)/\(h)"
     }
 
-    // MARK: - Categories (two per section, three items each)
+    // MARK: - Categories (three per section, five items each — matches the APK)
 
-    private static func liveGroup(_ i: Int) -> String   { "Demo Category \((i - 1) / 3 + 1)" }
-    private static func movieGroup(_ i: Int) -> String  { "Demo Movie Category \((i - 1) / 3 + 1)" }
-    private static func seriesGroup(_ i: Int) -> String { "Demo Series Category \((i - 1) / 3 + 1)" }
+    private static func groupIndex(_ i: Int) -> Int { (i - 1) / 5 + 1 }
+    private static func liveGroup(_ i: Int) -> String   { "Demo Category \(groupIndex(i))" }
+    private static func movieGroup(_ i: Int) -> String  { "Demo Movie Category \(groupIndex(i))" }
+    private static func seriesGroup(_ i: Int) -> String { "Demo Series Category \(groupIndex(i))" }
 
-    static let liveCategories   = (1...2).map { Category(id: "Demo Category \($0)", name: "Demo Category \($0)") }
-    static let movieCategories  = (1...2).map { Category(id: "Demo Movie Category \($0)", name: "Demo Movie Category \($0)") }
-    static let seriesCategories = (1...2).map { Category(id: "Demo Series Category \($0)", name: "Demo Series Category \($0)") }
+    static let liveCategories   = (1...3).map { Category(id: "Demo Category \($0)", name: "Demo Category \($0)") }
+    static let movieCategories  = (1...3).map { Category(id: "Demo Movie Category \($0)", name: "Demo Movie Category \($0)") }
+    static let seriesCategories = (1...3).map { Category(id: "Demo Series Category \($0)", name: "Demo Series Category \($0)") }
 
-    // MARK: - Content (a few of each, cycling the bundled clips)
+    // MARK: - Content (15 of each, cycling the bundled clips)
 
-    static let live: [LiveChannel] = (1...6).map { i in
+    static let live: [LiveChannel] = (1...15).map { i in
         LiveChannel(id: "demo_live_\(i)", name: "Demo Channel \(i)",
-                    logo: art(i, "300x300"), group: liveGroup(i), url: clip(i))
+                    logo: art("ch\(i)", 300, 300), group: liveGroup(i), url: clip(i))
     }
 
-    static let movies: [VodItem] = (1...6).map { i in
+    static let movies: [VodItem] = (1...15).map { i in
         VodItem(id: "demo_movie_\(i)", name: "Demo Movie \(i)",
-                poster: art(i, "300x450"), group: movieGroup(i), url: clip(i), type: .movie)
+                poster: art("mv\(i)", 300, 450), group: movieGroup(i), url: clip(i), type: .movie)
     }
 
     /// Demo "series" play directly (a non-empty url bypasses the Xtream episode
     /// lookup and routes straight to the player).
-    static let series: [VodItem] = (1...6).map { i in
+    static let series: [VodItem] = (1...15).map { i in
         VodItem(id: "demo_series_\(i)", name: "Demo Series \(i)",
-                poster: art(i, "300x450"), group: seriesGroup(i), url: clip(i), type: .series)
+                poster: art("sr\(i)", 300, 450), group: seriesGroup(i), url: clip(i), type: .series)
     }
 }

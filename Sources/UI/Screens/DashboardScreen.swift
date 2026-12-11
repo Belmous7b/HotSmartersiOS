@@ -69,45 +69,38 @@ struct DashboardContent: View {
         ZStack(alignment: .bottomLeading) {
             let bg = featuredInfo?.backdrop ?? featuredInfo?.poster ?? featured?.poster
             RemoteImage(url: bg, contentMode: .fill, maxPixel: 1400) { LinearGradient.brandPanel }
-                .frame(height: 210).frame(maxWidth: .infinity).clipped()
+                .frame(height: 236).frame(maxWidth: .infinity).clipped()
             LinearGradient(colors: [.clear, .darkBg], startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.darkBg.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
 
             VStack(alignment: .trailing) {
-                HStack(spacing: 10) {
+                HStack {
                     Spacer()
-                    if !repo.sourceLabel.isEmpty {
-                        HStack(spacing: 7) {
-                            Circle().fill(Color(hex: 0x2ECC71)).frame(width: 8, height: 8)
-                            Text(repo.sourceLabel).font(.caption.bold()).foregroundStyle(.white).lineLimit(1)
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Color.black.opacity(0.4), in: Capsule())
-                    }
-                    headerIcon("arrow.clockwise") { Task { await refreshAll() } }
-                    headerIcon("magnifyingglass", action: onSearch)
-                    headerIcon("gearshape.fill", action: onSettings)
-                    headerIcon("person.crop.circle", action: onAccount)
+                    headerPill
                 }
-                .padding(16)
+                .padding(.top, 12).padding(.trailing, 16)
                 Spacer()
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    if let info = featuredInfo, !info.genres.isEmpty {
-                        Text(info.genres.prefix(2).joined(separator: " · ")).font(.caption.bold()).foregroundStyle(Color.hotRed)
-                    }
+                // Meta as small glass chips: ★ rating · year · genres (APK order/style).
+                HStack(spacing: 8) {
                     if let r = featuredInfo?.rating, r > 0 {
-                        Text("   ★ \(String(format: "%.1f", r))").font(.caption.bold()).foregroundStyle(Color(hex: 0xF1C40F))
+                        heroChip("★ \(String(format: "%.1f", r))", Color(hex: 0xF1C40F))
                     }
                     if let y = featuredInfo?.year, !y.isEmpty {
-                        Text("   \(y)").font(.caption).foregroundStyle(Color.textSecondary)
+                        heroChip(y, .white)
+                    }
+                    if let info = featuredInfo, !info.genres.isEmpty {
+                        Text(info.genres.prefix(2).joined(separator: " · "))
+                            .font(.system(size: 13, weight: .bold)).foregroundStyle(Color.hotRed).lineLimit(1)
                     }
                 }
-                Text(featured?.name ?? "Welcome").font(.title2.bold()).foregroundStyle(.white).lineLimit(2)
+                .padding(.bottom, 4)
+                Text(featured?.name ?? "Welcome").font(.system(size: 24, weight: .black)).foregroundStyle(.white).lineLimit(2)
                 if let o = featuredInfo?.overview, !o.isEmpty {
-                    Text(o).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
+                    Text(o).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(3)
+                        .padding(.top, 4)
                 }
                 if let item = featured {
                     Button { onOpenMovie(item) } label: {
@@ -121,15 +114,57 @@ struct DashboardContent: View {
             .frame(maxWidth: 420, alignment: .leading)
             .padding(.leading, 24).padding(.bottom, 16).padding(.trailing, 16)
         }
-        .frame(height: 210)
+        .frame(height: 236)
+    }
+
+    /// APK header: ONE dark glass capsule holding the playlist status, a hairline,
+    /// Refresh, a labelled Search pill, Settings and Account.
+    private var headerPill: some View {
+        HStack(spacing: 4) {
+            if !repo.sourceLabel.isEmpty {
+                HStack(spacing: 8) {
+                    Circle().fill(Color(hex: 0x22C58B)).frame(width: 8, height: 8)
+                    Text(repo.sourceLabel).font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white).lineLimit(1).frame(maxWidth: 160, alignment: .leading)
+                }
+                .padding(.leading, 12).padding(.trailing, 8)
+                Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1, height: 20)
+            }
+            headerIcon("arrow.clockwise") { Task { await refreshAll() } }
+            Button(action: onSearch) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
+                    Text(tr("Search")).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                }
+                .foregroundStyle(.white)
+                .padding(.leading, 14).padding(.trailing, 18)
+                .frame(height: 40)
+                .background(Color.white.opacity(0.10), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            headerIcon("gearshape.fill", action: onSettings)
+            headerIcon("person.crop.circle.fill", action: onAccount)
+        }
+        .padding(4)
+        .background(Color.black.opacity(0.40), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
     }
 
     private func headerIcon(_ system: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: system).foregroundStyle(.white).frame(width: 40, height: 40)
-                .background(Color.black.opacity(0.35)).clipShape(Circle())
+            Image(systemName: system).font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white).frame(width: 40, height: 40)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func heroChip(_ text: String, _ color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .bold)).foregroundStyle(color).lineLimit(1)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.white.opacity(0.16), lineWidth: 1))
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {

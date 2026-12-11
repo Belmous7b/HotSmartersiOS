@@ -1,10 +1,13 @@
 import SwiftUI
+import UIKit
 
 /// The sections the main screen can show (also the rail's selectable items).
 enum MainTab { case home, live, movies, series }
 
-/// The single left navigation rail used across Home / Live / Movies / Series, so the
-/// bar is identical everywhere and switching sections never feels like a new page.
+/// The single left navigation rail used across Home / Live / Movies / Series — a 1:1
+/// port of the APK's `AppRail`: the logo pinned on top, then a floating rounded
+/// "dock" (dark-red → black glass with a hairline rim) holding the items. The active
+/// section is a solid crimson gradient tile with a white icon and a soft red glow.
 struct SideRail: View {
     var selected: MainTab?
     var unread: Int = 0
@@ -17,41 +20,103 @@ struct SideRail: View {
     let onSupport: () -> Void
     let onAlerts: () -> Void
 
+    // APK "big screen" sizing (landscape phone / tablet).
+    private let railWidth: CGFloat = 96
+    private let iconSize: CGFloat = 24
+    private let logoSize: CGFloat = 50
+
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 4) {
-                BrandTitle(height: 48).padding(.bottom, 8)
-                button(tr("Home"), "house.fill", selected == .home, onHome)
-                button(tr("Live"), "tv.fill", selected == .live, onLive)
-                button(tr("Movies"), "film.fill", selected == .movies, onMovies)
-                button(tr("Series"), "rectangle.stack.fill", selected == .series, onSeries)
-                button(tr("Watch Later"), "clock.fill", false, onWatchLater)
-                button(tr("Playlist"), "arrow.left.arrow.right", false, onPlaylist)
-                button(tr("Support"), "questionmark.circle.fill", false, onSupport)
-                ZStack(alignment: .topTrailing) {
-                    button(tr("Alerts"), "bell.fill", false, onAlerts)
-                    if unread > 0 {
-                        Circle().fill(Color.hotRed).frame(width: 9, height: 9).padding(.top, 8).padding(.trailing, 20)
-                    }
+        VStack(spacing: 0) {
+            // Logo pinned outside the scroll so it never slides away.
+            Image("logo").resizable().scaledToFit()
+                .frame(width: logoSize, height: logoSize)
+                .padding(.bottom, 8)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    RailButton(label: tr("Home"), icon: "house.fill", selected: selected == .home, iconSize: iconSize, action: onHome)
+                    RailButton(label: tr("Live"), icon: "play.tv.fill", selected: selected == .live, iconSize: iconSize, action: onLive)
+                    RailButton(label: tr("Movies"), icon: RailButton.symbol("movieclapper.fill", fallback: "film.fill"), selected: selected == .movies, iconSize: iconSize, action: onMovies)
+                    RailButton(label: tr("Series"), icon: RailButton.symbol("film.stack.fill", fallback: "film"), selected: selected == .series, iconSize: iconSize, action: onSeries)
+                    // Hairline divider: main sections above, tools below.
+                    Rectangle().fill(Color.white.opacity(0.10)).frame(width: 30, height: 1).padding(.vertical, 4)
+                    RailButton(label: tr("Watch Later"), icon: "clock.fill", iconSize: iconSize, action: onWatchLater)
+                    RailButton(label: tr("Playlist"), icon: "arrow.left.arrow.right", iconSize: iconSize, action: onPlaylist)
+                    RailButton(label: tr("Support"), icon: "headphones", iconSize: iconSize, action: onSupport)
+                    RailButton(label: tr("Alerts"), icon: "bell.fill", iconSize: iconSize, badge: unread > 0, action: onAlerts)
                 }
+                .padding(.vertical, 10)
             }
-            .padding(.vertical, 8)
+            .background(
+                LinearGradient(colors: [Color(hex: 0x1A080C).opacity(0.82), Color(hex: 0x0D0D10).opacity(0.70)],
+                               startPoint: .top, endPoint: .bottom)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
         }
-        .frame(width: 92)
+        .padding(.vertical, 8)
+        .frame(width: railWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+private struct RailButton: View {
+    let label: String
+    let icon: String
+    var selected: Bool = false
+    var iconSize: CGFloat = 24
+    var badge: Bool = false
+    let action: () -> Void
+
+    /// Use a newer SF Symbol when the OS has it, else a close older one.
+    static func symbol(_ name: String, fallback: String) -> String {
+        UIImage(systemName: name) != nil ? name : fallback
     }
 
-    private func button(_ label: String, _ system: String, _ sel: Bool, _ action: @escaping () -> Void) -> some View {
+    var body: some View {
+        let tile = iconSize + 14
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: system).font(.system(size: 22))
-                    .foregroundStyle(sel ? Color.hotRed : Color.textSecondary)
-                Text(label).font(.caption2).foregroundStyle(sel ? .white : Color.textSecondary).lineLimit(1)
+                ZStack(alignment: .topTrailing) {
+                    ZStack {
+                        if selected {
+                            // Soft red glow spilling around the active tile.
+                            Circle()
+                                .fill(RadialGradient(colors: [Color.hotRed.opacity(0.38), Color.hotRed.opacity(0.13), .clear],
+                                                     center: .center, startRadius: 0, endRadius: tile * 0.86))
+                                .frame(width: tile * 1.72, height: tile * 1.72)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(LinearGradient(colors: [Color(hex: 0xF0102E), Color(hex: 0x9A0718)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: tile, height: tile)
+                        }
+                        Image(systemName: icon)
+                            .font(.system(size: iconSize * 0.85, weight: .regular))
+                            .foregroundStyle(selected ? Color.white : Color.textSecondary)
+                    }
+                    .frame(width: tile, height: tile)
+
+                    if badge {
+                        Circle().fill(Color.hotRed)
+                            .frame(width: 7, height: 7)
+                            .padding(2)
+                            .background(Circle().fill(Color(hex: 0x0D0D10)))
+                            .offset(x: 3, y: -3)
+                    }
+                }
+                Text(label)
+                    .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? Color.white : Color.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 9)
-            .background(sel ? Color.hotRed.opacity(0.14) : .clear)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, 4)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 10)
     }
 }
