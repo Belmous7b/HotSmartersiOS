@@ -9,6 +9,10 @@ enum TmdbClient {
     static func fetch(title: String, series: Bool) async -> TmdbInfo? {
         let key = ApiKeys.tmdb
         if key.isEmpty { return nil }
+        // Built-in Demo titles ("Demo Movie 2", "Demo Series 1"…) must NEVER be looked
+        // up: TMDB matches them to real, copyrighted shows (art + plot) — the demo
+        // keeps its own neutral nature posters and no third-party content.
+        if title.trimmingCharacters(in: .whitespaces).hasPrefix("Demo ") { return nil }
         let query = clean(title)
         if query.isEmpty { return nil }
         let cacheKey = "\(series ? "tv" : "movie")|\(title)"
