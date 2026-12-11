@@ -79,7 +79,7 @@ struct WelcomeScreen: View {
             }
             .padding(.horizontal, 24).padding(.vertical, 16)
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .onAppear { current = activation.current }
     }
 

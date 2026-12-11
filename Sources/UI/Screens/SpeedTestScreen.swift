@@ -48,7 +48,7 @@ struct SpeedTestScreen: View {
             }
             .padding(24)
         }
-        .background(Color.darkBg)
+        .brandBackground()
     }
 
     private func rate(_ mbps: Double?) -> Rating {

@@ -44,7 +44,7 @@ struct FavoritesScreen: View {
                 }
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .task { refresh() }
     }
 

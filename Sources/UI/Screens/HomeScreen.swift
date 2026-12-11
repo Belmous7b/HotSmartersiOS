@@ -46,7 +46,7 @@ struct HomeScreen: View {
         // stays on the leading side inside the safe area, so the camera never covers
         // the menu; only the right pane (preview + guide) grows to the screen edge.
         .ignoresSafeArea(.container, edges: .trailing)
-        .background(Color.darkBg.ignoresSafeArea())
+        .brandBackground()
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
         .task { unread = NotificationStore.unreadCount(notifications) }

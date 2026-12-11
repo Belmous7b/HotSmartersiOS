@@ -31,9 +31,14 @@ struct PlaylistsScreen: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Color.darkBg.ignoresSafeArea()
+            BrandBackground()
             VStack(spacing: 0) {
                 BrandTitle(height: 56).frame(maxWidth: .infinity)
+                Spacer().frame(height: 10)
+                Text(tr("Select your playlist")).font(.title2.bold()).foregroundStyle(.white)
+                Spacer().frame(height: 2)
+                Text(tr("Choose a playlist to start watching"))
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Color.hotRed).padding(.top, 10)
                 }

@@ -73,6 +73,48 @@ extension View {
     }
 }
 
+// MARK: - Branded backdrop (matches Android `brandBackdrop()` + BrandScreen watermark)
+
+/// The cinematic red/black app backdrop: a deep maroon→black vertical gradient,
+/// a crimson glow top-centre, a fainter ember bottom-right, and a faint centred
+/// flame-logo watermark under the content — so every screen reads as one finished,
+/// on-brand surface instead of flat black (1:1 with Android `Modifier.brandBackdrop`).
+struct BrandBackground: View {
+    var watermark: Bool = true
+    var body: some View {
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            ZStack {
+                LinearGradient(stops: [
+                    .init(color: Color(hex: 0x17060B), location: 0.0),
+                    .init(color: .darkBg,              location: 0.38),
+                    .init(color: Color(hex: 0x050506), location: 1.0),
+                ], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Color.hotRed.opacity(0.16), .clear],
+                               center: UnitPoint(x: 0.5, y: -0.04),
+                               startRadius: 0, endRadius: w * 0.45)
+                RadialGradient(colors: [Color.hotRed.opacity(0.08), .clear],
+                               center: UnitPoint(x: 0.98, y: 1.02),
+                               startRadius: 0, endRadius: w * 0.38)
+                if watermark {
+                    Image("logo").resizable().scaledToFit()
+                        .frame(width: w * 0.26)
+                        .opacity(0.05)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Places the branded backdrop behind this view (replaces a flat `Color.darkBg`).
+    func brandBackground(watermark: Bool = true) -> some View {
+        self.background(BrandBackground(watermark: watermark))
+    }
+}
+
 // MARK: - Typography-ish helpers to match the Android look
 
 extension Font {

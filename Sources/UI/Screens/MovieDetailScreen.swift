@@ -15,7 +15,7 @@ struct MovieDetailScreen: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Color.darkBg.ignoresSafeArea()
+            BrandBackground()
             if let item {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {

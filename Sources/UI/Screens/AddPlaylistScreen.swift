@@ -51,7 +51,7 @@ struct AddPlaylistScreen: View {
 
     var body: some View {
         ZStack {
-            Color.darkBg.ignoresSafeArea()
+            BrandBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let onBack {

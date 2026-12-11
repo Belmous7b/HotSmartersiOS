@@ -58,7 +58,7 @@ struct DashboardContent: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(Color.darkBg)
+        // Transparent — the parent HomeScreen supplies the branded backdrop.
         .task {
             reloadContinue()
             await loadFeatured()

@@ -53,7 +53,7 @@ struct SearchScreen: View {
                 }
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
     }
 
     @ViewBuilder

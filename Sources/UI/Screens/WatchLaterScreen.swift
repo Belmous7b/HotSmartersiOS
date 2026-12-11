@@ -34,7 +34,7 @@ struct WatchLaterScreen: View {
                 }
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .task { items = WatchLaterStore.items() }
     }
 

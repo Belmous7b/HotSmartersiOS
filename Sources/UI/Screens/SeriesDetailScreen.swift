@@ -67,7 +67,7 @@ struct SeriesDetailScreen: View {
                 .padding(.horizontal, 16).padding(.bottom, 20)
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .task {
             saved = WatchLaterStore.contains(.series, seriesId)
             episodes = await repo.xtream?.getEpisodes(seriesId: seriesId) ?? []

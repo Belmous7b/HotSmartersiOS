@@ -45,7 +45,7 @@ struct SportScreen: View {
                 }
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .task { if selected.isEmpty { selected = days.first?.date ?? "" } }
         .onChange(of: selected) { new in
             events = nil

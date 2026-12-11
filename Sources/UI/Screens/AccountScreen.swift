@@ -84,7 +84,7 @@ struct AccountScreen: View {
                 .padding(20)
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .task { reload() }
         .onChange(of: photoItem) { item in
             Task {

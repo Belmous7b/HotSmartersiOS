@@ -77,7 +77,7 @@ struct VodScreen: View {
                 categoryGrid
             }
         }
-        .background(Color.darkBg)
+        // Transparent — the parent HomeScreen supplies the branded backdrop.
         .appDialog(item: $pendingCat) { cat in
             PinDialog(onDismiss: { pendingCat = nil }, onSuccess: { unlocked.insert(cat.id); openCat = cat; pendingCat = nil })
         }

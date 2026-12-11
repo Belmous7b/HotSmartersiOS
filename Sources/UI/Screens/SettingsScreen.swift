@@ -96,7 +96,7 @@ struct SettingsScreen: View {
                 .padding(.horizontal, 20).padding(.vertical, 8)
             }
         }
-        .background(Color.darkBg)
+        .brandBackground()
         .appDialog(item: Binding(get: { picker }, set: { picker = $0 })) { which in pickerDialog(which) }
         .appDialog(isPresented: $showLanguage) {
             AppOptionDialog(title: tr("App language"), options: I18n.languages.map { ($0.display, $0.display) }, current: i18n.current, onDismiss: { showLanguage = false }) { lang in
