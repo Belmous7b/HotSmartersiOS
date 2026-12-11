@@ -14,7 +14,9 @@ struct HomeScreen: View {
     @State private var showNotifs = false
     @State private var unread = 0
 
-    private var notifications: [PanelNotification] { activation.current?.notifications ?? [] }
+    private var notifications: [PanelNotification] { NotificationStore.all(activation.current?.notifications ?? []) }
+    /// A not-yet-seen notification shown as a pop-up (once each).
+    @State private var popup: PanelNotification?
 
     init(start: MainTab = .home) {
         self.start = start
@@ -49,7 +51,20 @@ struct HomeScreen: View {
         .brandBackground()
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
-        .task { unread = NotificationStore.unreadCount(notifications) }
+        .appDialog(item: $popup) { n in
+            AppDialogCard(title: n.title, icon: "bell.badge.fill", dismissText: tr("OK"), onDismiss: { popup = nil }) {
+                Text(n.body).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .task {
+            unread = NotificationStore.unreadCount(notifications)
+            // Pop up anything new (first launch: the welcome message) once; it stays
+            // unread — red dot on the bell — until the user opens Notifications.
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if popup == nil, let n = NotificationStore.nextPopup(notifications) {
+                NotificationStore.markShown(n); popup = n
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -64,7 +79,9 @@ struct HomeScreen: View {
                     if item.type == .series && item.url.isEmpty { router.push(.series(id: item.id, title: item.name)) }
                     else { repo.detailItem = item; router.push(.movieDetail) }
                 },
-                onResume: resume
+                onResume: resume,
+                unread: unread,
+                onAlerts: { showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0 }
             )
         case .live:
             LiveScreen(onFullscreenPlay: { url, title in router.push(.player(url: url, title: title, resumeId: "")) })

@@ -11,6 +11,9 @@ struct DashboardContent: View {
     let onOpenMovie: (VodItem) -> Void
     /// Continue Watching tap: reopen the title's page and resume the player on top.
     var onResume: (HistoryItem) -> Void = { _ in }
+    /// Unread notifications (red dot on the header bell) + opening them.
+    var unread: Int = 0
+    var onAlerts: () -> Void = {}
 
     @EnvironmentObject var repo: ContentRepository
     @EnvironmentObject var activation: ActivationStore
@@ -222,6 +225,19 @@ struct DashboardContent: View {
                 .frame(height: 34)
                 .fixedSize()
                 .background(Color.white.opacity(0.10), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            Button(action: onAlerts) {
+                Image(systemName: "bell.fill").font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white).frame(width: 34, height: 34)
+                    .overlay(alignment: .topTrailing) {
+                        if unread > 0 {
+                            Circle().fill(Color.hotRed).frame(width: 9, height: 9)
+                                .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1.5))
+                                .offset(x: -5, y: 5)
+                        }
+                    }
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             headerIcon("gearshape.fill", action: onSettings)

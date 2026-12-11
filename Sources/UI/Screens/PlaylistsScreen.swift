@@ -33,7 +33,8 @@ struct PlaylistsScreen: View {
     @State private var lockPin = ""
     @State private var lockErr: String?
 
-    private var notifications: [PanelNotification] { activation.current?.notifications ?? [] }
+    private var notifications: [PanelNotification] { NotificationStore.all(activation.current?.notifications ?? []) }
+    @State private var popup: PanelNotification?
 
     private var website: String {
         ApiKeys.panel.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
@@ -98,6 +99,11 @@ struct PlaylistsScreen: View {
         .appDialog(item: $pendingLockedDelete) { p in lockedDeleteDialog(p) }
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
+        .appDialog(item: $popup) { n in
+            AppDialogCard(title: n.title, icon: "bell.badge.fill", dismissText: tr("OK"), onDismiss: { popup = nil }) {
+                Text(n.body).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+            }
+        }
         .appDialog(isPresented: $showLanguage) {
             AppOptionDialog(title: tr("App language"), options: I18n.languages.map { ($0.display, $0.display) },
                             current: i18n.current, onDismiss: { showLanguage = false }) { lang in
@@ -433,7 +439,10 @@ struct PlaylistsScreen: View {
         let had = !Prefs.playlists().isEmpty
         await activation.refresh()
         reload()
-        unread = NotificationStore.unreadCount(activation.current?.notifications ?? [])
+        unread = NotificationStore.unreadCount(notifications)
+        if popup == nil, connecting == nil, let n = NotificationStore.nextPopup(notifications) {
+            NotificationStore.markShown(n); popup = n
+        }
         if had && Prefs.playlists().isEmpty { onEmpty() }
     }
 
