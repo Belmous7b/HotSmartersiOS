@@ -21,9 +21,11 @@ struct SideRail: View {
     let onAlerts: () -> Void
 
     // APK "big screen" sizing (landscape phone / tablet).
-    private let railWidth: CGFloat = 96
-    private let iconSize: CGFloat = 24
-    private let logoSize: CGFloat = 50
+    // Bigger targets for fingers: each item is a full-width ~76pt-tall button with a
+    // gap to its neighbours, so a tap can't land on the wrong one.
+    private let railWidth: CGFloat = 100
+    private let iconSize: CGFloat = 30
+    private let logoSize: CGFloat = 44
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +35,7 @@ struct SideRail: View {
                 .padding(.bottom, 8)
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
+                VStack(spacing: 6) {
                     RailButton(label: tr("Home"), icon: "house.fill", selected: selected == .home, iconSize: iconSize, action: onHome)
                     RailButton(label: tr("Live"), icon: "play.tv.fill", selected: selected == .live, iconSize: iconSize, action: onLive)
                     RailButton(label: tr("Movies"), icon: RailButton.symbol("movieclapper.fill", fallback: "film.fill"), selected: selected == .movies, iconSize: iconSize, action: onMovies)
@@ -62,6 +64,19 @@ struct SideRail: View {
     }
 }
 
+/// Shows the finger where it landed: a soft highlight + slight shrink while pressed.
+private struct RailPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.10 : 0))
+            )
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 private struct RailButton: View {
     let label: String
     let icon: String
@@ -76,7 +91,7 @@ private struct RailButton: View {
     }
 
     var body: some View {
-        let tile = iconSize + 14
+        let tile = iconSize + 16
         Button(action: { Haptics.select(); action() }) {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
@@ -87,13 +102,13 @@ private struct RailButton: View {
                                 .fill(RadialGradient(colors: [Color.hotRed.opacity(0.38), Color.hotRed.opacity(0.13), .clear],
                                                      center: .center, startRadius: 0, endRadius: tile * 0.86))
                                 .frame(width: tile * 1.72, height: tile * 1.72)
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
                                 .fill(LinearGradient(colors: [Color(hex: 0xF0102E), Color(hex: 0x9A0718)],
                                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: tile, height: tile)
                         }
                         Image(systemName: icon)
-                            .font(.system(size: iconSize * 0.85, weight: .regular))
+                            .font(.system(size: iconSize * 0.8, weight: .medium))
                             .foregroundStyle(selected ? Color.white : Color.textSecondary)
                     }
                     .frame(width: tile, height: tile)
@@ -107,16 +122,18 @@ private struct RailButton: View {
                     }
                 }
                 Text(label)
-                    .font(.system(size: 11, weight: selected ? .semibold : .medium))
+                    .font(.system(size: 12, weight: selected ? .bold : .medium))
                     .foregroundStyle(selected ? Color.white : Color.textSecondary)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 4)
-            .padding(.vertical, 5)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 72)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RailPressStyle())
     }
 }
