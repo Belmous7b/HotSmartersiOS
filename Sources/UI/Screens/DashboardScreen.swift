@@ -173,40 +173,46 @@ struct DashboardContent: View {
     /// APK header: ONE dark glass capsule holding the playlist status, a hairline,
     /// Refresh, a labelled Search pill, Settings and Account.
     private var headerPill: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             if !repo.sourceLabel.isEmpty {
-                HStack(spacing: 8) {
-                    Circle().fill(Color(hex: 0x22C58B)).frame(width: 8, height: 8)
-                    Text(repo.sourceLabel).font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white).lineLimit(1).frame(maxWidth: 160, alignment: .leading)
+                // Hug the name (no fixed-width slot → no empty gap); very long names
+                // are shortened instead of stretching the pill.
+                HStack(spacing: 6) {
+                    Circle().fill(Color(hex: 0x22C58B)).frame(width: 7, height: 7)
+                    Text(repo.sourceLabel.count > 16 ? String(repo.sourceLabel.prefix(15)) + "…" : repo.sourceLabel)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white).lineLimit(1).fixedSize()
                 }
-                .padding(.leading, 12).padding(.trailing, 8)
-                Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1, height: 20)
+                .padding(.leading, 10).padding(.trailing, 6)
+                Rectangle().fill(Color.white.opacity(0.16)).frame(width: 1, height: 18)
+                    .padding(.horizontal, 2)
             }
             headerIcon("arrow.clockwise") { Task { await refreshAll() } }
             Button(action: onSearch) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
-                    Text(tr("Search")).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold))
+                    Text(tr("Search")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                 }
                 .foregroundStyle(.white)
-                .padding(.leading, 14).padding(.trailing, 18)
-                .frame(height: 40)
+                .padding(.leading, 12).padding(.trailing, 14)
+                .frame(height: 34)
+                .fixedSize()
                 .background(Color.white.opacity(0.10), in: Capsule())
             }
             .buttonStyle(.plain)
             headerIcon("gearshape.fill", action: onSettings)
             headerIcon("person.crop.circle.fill", action: onAccount)
         }
-        .padding(4)
-        .background(Color.black.opacity(0.40), in: Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 1))
+        .padding(3)
+        .fixedSize()
+        .background(Color.black.opacity(0.45), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
 
     private func headerIcon(_ system: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: system).font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.white).frame(width: 40, height: 40)
+            Image(systemName: system).font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white).frame(width: 34, height: 34)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
