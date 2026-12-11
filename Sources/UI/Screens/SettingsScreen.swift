@@ -40,51 +40,49 @@ struct SettingsScreen: View {
         if let e = activation.current?.expiresAt { return String(e.prefix(10)) }
         return "—"
     }
+    private var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0"
+    }
     private var website: String {
         ApiKeys.panel.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "").trimmingTrailingSlash()
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white) }
-                Text(tr("Settings")).font(.headline).foregroundStyle(.white)
-                Spacer()
-            }
-            .padding()
+            ApkTopBar(title: tr("Settings"), onBack: onBack)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    group(tr("Playback")) {
-                        toggleRow(tr("Auto-play next episode"), tr("Start the next episode automatically"), $autoNext) { Prefs.setAutoPlayNext($0) }
-                        pickerRow(tr("Audio language"), name(audioLang, langs)) { picker = "audio" }
-                        pickerRow(tr("Subtitle language"), name(subLang, subLangs)) { picker = "sub" }
-                        pickerRow(tr("Video fit"), videoFit) { picker = "fit" }
+                    group("play.circle.fill", tr("Playback")) {
+                        toggleRow("forward.end.fill", tr("Auto-play next episode"), tr("Start the next episode automatically"), $autoNext) { Prefs.setAutoPlayNext($0) }
+                        pickerRow("music.note", tr("Audio language"), name(audioLang, langs)) { picker = "audio" }
+                        pickerRow("captions.bubble.fill", tr("Subtitle language"), name(subLang, subLangs)) { picker = "sub" }
+                        pickerRow("aspectratio", tr("Video fit"), videoFit, last: true) { picker = "fit" }
                     }
-                    group(tr("App")) {
-                        pickerRow(tr("Start screen"), startScreen == "Live" ? tr("Live TV") : tr("Home")) { picker = "start" }
-                        pickerRow(tr("App language"), i18n.current) { showLanguage = true }
-                        pickerRow(tr("Parental code"), hasParental ? tr("Enabled") : tr("Not set")) { parentalCode = ""; showParental = true }
-                        actionRow(tr("Clear cache & refresh"), tr("Reload channels, movies and series")) {
+                    group("slider.horizontal.3", tr("App")) {
+                        pickerRow("house.fill", tr("Start screen"), startScreen == "Live" ? tr("Live TV") : tr("Home")) { picker = "start" }
+                        pickerRow("globe", tr("App language"), i18n.current) { showLanguage = true }
+                        pickerRow("lock.fill", tr("Parental code"), hasParental ? tr("Enabled") : tr("Not set")) { parentalCode = ""; showParental = true }
+                        actionRow("arrow.clockwise", tr("Clear cache & refresh"), tr("Reload channels, movies and series")) {
                             CacheUtil.clear(); Task { await repo.refresh() }
                         }
-                        actionRow(tr("Test internet speed"), speed) {
+                        actionRow("speedometer", tr("Test internet speed"), speed) {
                             speed = tr("Testing…")
                             Task { let m = await NetworkSpeed.measureMbps(); speed = m != nil ? String(format: "%.1f Mbps", m!) : "Unavailable" }
                         }
-                        actionRow(tr("Check for updates"), tr("Open the website for the latest version")) {
+                        actionRow("arrow.down.circle", tr("Check for updates"), tr("Open the website for the latest version"), last: true) {
                             SupportLinks.open(ApiKeys.panel)
                         }
                     }
-                    group(tr("Account & activation")) {
+                    group("person.crop.circle.fill", tr("Account & activation")) {
                         infoRow(tr("Subscription"), planLabel)
                         infoRow(tr("Expires"), expiry)
                         infoRow("MAC", DeviceId.get())
                         infoRow(tr("Key"), DeviceId.key())
                     }
-                    group(tr("About")) {
+                    group("info.circle.fill", tr("About")) {
                         infoRow(tr("App"), "Hot Smarters Player")
-                        infoRow(tr("Version"), "1.0")
+                        infoRow(tr("Version"), appVersion)
                         infoRow(tr("Website"), website)
                         infoRow(tr("Library"), "\(repo.live.count) live • \(repo.movies.count) movies • \(repo.series.count) series")
                     }
@@ -93,7 +91,7 @@ struct SettingsScreen: View {
                             .frame(maxWidth: .infinity, minHeight: 50).background(Color.hotRed).clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 8)
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
             }
         }
         .brandBackground()
@@ -139,58 +137,68 @@ struct SettingsScreen: View {
 
     // MARK: rows
 
-    private func group<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
+    private func group<C: View>(_ icon: String, _ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.hotRed).frame(width: 4, height: 16)
-                Text(title).font(.headline).foregroundStyle(.white)
-            }
-            .padding(.bottom, 10)
+            ApkSectionHeader(icon: icon, title: title)
             VStack(spacing: 0) { content() }
-                .padding(.horizontal, 14)
-                .glass(cornerRadius: 16, alpha: 0.55)
+                .padding(.horizontal, 16).padding(.vertical, 4)
+                .apkCard()
         }
     }
 
-    private func toggleRow(_ title: String, _ subtitle: String, _ value: Binding<Bool>, onChange: @escaping (Bool) -> Void) -> some View {
+    private func rowDivider(_ last: Bool) -> some View {
+        Rectangle().fill(last ? Color.clear : Color.white.opacity(0.07)).frame(height: 1)
+    }
+
+    private func toggleRow(_ icon: String, _ title: String, _ subtitle: String, _ value: Binding<Bool>, onChange: @escaping (Bool) -> Void) -> some View {
         VStack(spacing: 0) {
-            Toggle(isOn: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0; onChange($0) })) {
+            HStack(spacing: 14) {
+                ApkIconTile(icon: icon)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.white)
-                    Text(subtitle).font(.caption).foregroundStyle(Color.textSecondary)
+                    Text(title).font(.system(size: 16)).foregroundStyle(.white)
+                    Text(subtitle).font(.system(size: 12)).foregroundStyle(Color.textSecondary)
                 }
+                Spacer(minLength: 8)
+                Toggle("", isOn: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0; onChange($0) }))
+                    .labelsHidden().tint(.hotRed)
             }
-            .tint(.hotRed)
-            .padding(.vertical, 14)
-            Divider().background(Color.dividerColor)
+            .padding(.vertical, 12)
+            rowDivider(false)
         }
     }
 
-    private func pickerRow(_ title: String, _ value: String, action: @escaping () -> Void) -> some View {
+    private func pickerRow(_ icon: String, _ title: String, _ value: String, last: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 0) {
-                HStack {
-                    Text(title).foregroundStyle(.white)
-                    Spacer()
-                    Text(value).font(.subheadline.bold()).foregroundStyle(Color.hotRed).lineLimit(1)
+                HStack(spacing: 14) {
+                    ApkIconTile(icon: icon)
+                    Text(title).font(.system(size: 16)).foregroundStyle(.white).lineLimit(1)
+                    Spacer(minLength: 8)
+                    ApkValuePill(text: value)
                 }
-                .padding(.vertical, 15)
-                Divider().background(Color.dividerColor)
+                .padding(.vertical, 11)
+                .contentShape(Rectangle())
+                rowDivider(last)
             }
         }
         .buttonStyle(.plain)
     }
 
-    private func actionRow(_ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
+    private func actionRow(_ icon: String, _ title: String, _ subtitle: String, last: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(Color.hotRed)
-                    Text(subtitle).font(.caption).foregroundStyle(Color.textSecondary)
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    ApkIconTile(icon: icon)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.system(size: 16)).foregroundStyle(.white)
+                        Text(subtitle).font(.system(size: 12)).foregroundStyle(Color.textSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.textSecondary)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 15)
-                Divider().background(Color.dividerColor)
+                .padding(.vertical, 11)
+                .contentShape(Rectangle())
+                rowDivider(last)
             }
         }
         .buttonStyle(.plain)
@@ -198,11 +206,11 @@ struct SettingsScreen: View {
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).foregroundStyle(Color.textSecondary).font(.subheadline)
+            Text(label).foregroundStyle(Color.textSecondary).font(.system(size: 15))
             Spacer()
-            Text(value).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
     }
 
     private func name(_ code: String, _ opts: [(String, String)]) -> String {

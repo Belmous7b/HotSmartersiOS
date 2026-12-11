@@ -92,6 +92,10 @@ enum Prefs {
     static func setVideoFit(_ v: String) { d.set(v, forKey: "video_fit") }
 
     /// "Home" | "Live"
+    /// Id of the playlist the user opened most recently (APK "LAST USED" badge).
+    static func lastPlaylistId() -> String { d.string(forKey: "last_playlist_id") ?? "" }
+    static func setLastPlaylistId(_ v: String) { d.set(v, forKey: "last_playlist_id") }
+
     static func startScreen() -> String { d.string(forKey: "start_screen") ?? "Home" }
     static func setStartScreen(_ v: String) { d.set(v, forKey: "start_screen") }
 }

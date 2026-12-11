@@ -10,6 +10,7 @@ struct PlaylistsScreen: View {
     let onEdit: (Playlist) -> Void
     var onEmpty: () -> Void = {}
     var onSettings: () -> Void = {}
+    private var lastUsedId: String { Prefs.lastPlaylistId() }
 
     @EnvironmentObject var repo: ContentRepository
     @EnvironmentObject var activation: ActivationStore
@@ -128,15 +129,20 @@ struct PlaylistsScreen: View {
     private func addTile(slot: CGFloat, tile: CGFloat) -> some View {
         VStack(spacing: 12) {
             Button(action: onAdd) {
-                Image(systemName: "plus").font(.system(size: tile * 0.3))
-                    .foregroundStyle(Color.hotRed)
-                    .frame(width: tile, height: tile)
-                    .background(Color.white.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.hotRed.opacity(0.55), lineWidth: 1.5))
+                ZStack {
+                    // Frosted dark glass with a faint flame behind the plus (APK).
+                    LinearGradient(colors: [Color.white.opacity(0.07), Color.white.opacity(0.02)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Image("logo").resizable().scaledToFit().frame(width: tile * 0.8).opacity(0.06)
+                    Image(systemName: "plus").font(.system(size: tile * 0.3, weight: .medium))
+                        .foregroundStyle(Color.hotRed)
+                }
+                .frame(width: tile, height: tile)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.hotRed.opacity(0.75), lineWidth: 2))
             }
             .buttonStyle(.plain)
-            Text(tr("Add Playlist")).font(.headline).foregroundStyle(Color.hotRed).lineLimit(1)
+            Text(tr("Add Playlist")).font(.system(size: 18, weight: .bold)).foregroundStyle(Color.hotRed).lineLimit(1)
         }
         .frame(width: slot)
     }
@@ -147,24 +153,33 @@ struct PlaylistsScreen: View {
         let clickable = !manage || demo
         return VStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(tileGradient(p))
-                // App logo watermark, bottom-right corner, under the letter.
-                Image("logo").resizable().scaledToFit().frame(width: tile * 0.3).opacity(0.5)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(10)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x0E0E11))
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(tileGradient(p))
+                // App flame in the bottom-right corner, under the letter (APK).
+                Image("logo").resizable().scaledToFit().frame(width: tile * 0.3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(tile * 0.06)
                 Text(letter).font(.system(size: tile * 0.42, weight: .black)).foregroundStyle(.white)
                 if p.isLocked && !demo {
                     Image(systemName: "lock.fill").font(.system(size: 16)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(10)
                 }
+                if !demo && p.id == lastUsedId {
+                    Text(tr("LAST USED")).font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.black.opacity(0.55), in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(8)
+                }
             }
             .frame(width: tile, height: tile)
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
+            .shadow(color: .black.opacity(0.5), radius: 10, x: 0, y: 6)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .onTapGesture { if clickable { open(p) } }
 
-            Text(p.name).font(.headline).foregroundStyle(.white).lineLimit(1)
+            Text(p.name).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).lineLimit(1)
             Text(demo ? "DEMO" : p.type.rawValue.uppercased())
-                .font(.caption2.weight(.semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(demo ? Color.hotRed : Color.textSecondary)
             expiryLabel(p, demo: demo)
 
@@ -184,20 +199,14 @@ struct PlaylistsScreen: View {
         .frame(width: slot)
     }
 
-    private func tileGradient(_ p: Playlist) -> LinearGradient {
-        if p.isDemo {
-            return LinearGradient(colors: [.hotRed, Color(hex: 0x2A0710), Color(hex: 0x0B0B0D)],
-                                  startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-        // Red-family tones only (never grey/pink); stable per playlist id.
-        let tones: [(UInt32, UInt32)] = [
-            (0xE50926, 0x240711), (0x8E0B1F, 0x1E060B), (0xB0121F, 0x2B0A0C),
-            (0x6E0A18, 0x16070A), (0xC80D24, 0x2A0710),
-        ]
+    private func tileGradient(_ p: Playlist) -> RadialGradient {
+        // Dark tile lit by a crimson glow from the top-left corner (APK). The demo
+        // tile glows a little brighter; real playlists vary the glow slightly by id.
+        let strengths: [Double] = [0.55, 0.45, 0.62, 0.50, 0.40]
         let h = p.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
-        let (top, mid) = tones[h % tones.count]
-        return LinearGradient(colors: [Color(hex: top), Color(hex: mid), Color(hex: 0x0B0B0D)],
-                              startPoint: .topLeading, endPoint: .bottomTrailing)
+        let a = p.isDemo ? 0.75 : strengths[h % strengths.count]
+        return RadialGradient(colors: [Color.hotRed.opacity(a), Color(hex: 0x3A0710).opacity(0.6), .clear],
+                              center: .topLeading, startRadius: 0, endRadius: 220)
     }
 
     @ViewBuilder private func expiryLabel(_ p: Playlist, demo: Bool) -> some View {
@@ -387,7 +396,7 @@ struct PlaylistsScreen: View {
             let ok = await repo.connect(p)
             connecting = nil
             if isExpired(p) { expired = ExpiredBox(name: p.name); return }
-            if ok { onOpen() } else { failed = p.name }
+            if ok { Prefs.setLastPlaylistId(p.id); onOpen() } else { failed = p.name }
         }
     }
 

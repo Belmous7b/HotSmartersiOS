@@ -14,8 +14,8 @@ struct MovieDetailScreen: View {
     private var item: VodItem? { repo.detailItem }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            BrandBackground()
+        VStack(spacing: 0) {
+            ApkTopBar(title: item?.name ?? "", onBack: onBack)
             if let item {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -26,22 +26,19 @@ struct MovieDetailScreen: View {
                                 .frame(height: 260)
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(item.name).font(.title.bold()).foregroundStyle(.white)
+                            Text(item.name).font(.system(size: 28, weight: .heavy)).foregroundStyle(.white)
                             Spacer().frame(height: 6)
-                            HStack {
-                                if let y = info?.year, !y.isEmpty { Text(y).foregroundStyle(Color.textSecondary) }
-                                if let r = info?.rating, r > 0 { Text("★ \(String(format: "%.1f", r))").fontWeight(.bold).foregroundStyle(Color.hotOrange) }
+                            HStack(spacing: 10) {
+                                if let r = info?.rating, r > 0 {
+                                    metaChip(Text("★ ").foregroundColor(Color(hex: 0xF1C40F)) + Text(String(format: "%.1f", r)).foregroundColor(Color(hex: 0xF1C40F)))
+                                }
+                                if let y = info?.year, !y.isEmpty { metaChip(Text(y).foregroundColor(Color.textSecondary)) }
                             }
                             if let genres = info?.genres, !genres.isEmpty {
-                                HStack(spacing: 8) {
-                                    ForEach(genres.prefix(3), id: \.self) { g in
-                                        Text(g).font(.caption).foregroundStyle(.white)
-                                            .padding(.horizontal, 12).padding(.vertical, 5)
-                                            .background(Color.darkSurface2).clipShape(Capsule())
-                                            .overlay(Capsule().stroke(Color.dividerColor, lineWidth: 1))
-                                    }
+                                HStack(spacing: 10) {
+                                    ForEach(genres.prefix(3), id: \.self) { g in metaChip(Text(g).foregroundColor(.white)) }
                                 }
-                                .padding(.top, 8)
+                                .padding(.top, 10)
                             }
                             Spacer().frame(height: 16)
                             HStack(spacing: 12) {
@@ -50,21 +47,24 @@ struct MovieDetailScreen: View {
                                     HistoryStore.record(HistoryItem(kind: .movie, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
                                     onPlay(item.url, item.name, item.id)
                                 } label: {
-                                    Label("Play", systemImage: "play.fill").fontWeight(.bold).foregroundStyle(.white)
-                                        .padding(.horizontal, 18).frame(height: 48).background(Color.hotRed).clipShape(Capsule()).glow()
+                                    Label(tr("Play"), systemImage: "play.fill").fontWeight(.bold).foregroundStyle(.white)
+                                        .padding(.horizontal, 24).frame(height: 48).background(Color.hotRed).clipShape(Capsule()).glow()
                                 }
                                 if let key = info?.trailerKey {
                                     Button { SupportLinks.open("https://www.youtube.com/watch?v=\(key)") } label: {
-                                        Label("Trailer", systemImage: "film").foregroundStyle(.white)
-                                            .padding(.horizontal, 18).frame(height: 48).overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                                        Label(tr("Trailer"), systemImage: "film").fontWeight(.semibold).foregroundStyle(.white)
+                                            .padding(.horizontal, 20).frame(height: 48)
+                                            .background(Color(hex: 0x1C1C20), in: Capsule())
+                                            .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
                                     }
                                 }
                                 Button {
                                     saved = WatchLaterStore.toggle(WatchLaterItem(kind: .movie, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
                                 } label: {
-                                    Label(saved ? "  Saved" : "  Watch Later", systemImage: saved ? "checkmark" : "clock")
-                                        .foregroundStyle(.white).padding(.horizontal, 18).frame(height: 48)
-                                        .overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                                    Label(saved ? tr("Saved") : tr("Watch Later"), systemImage: saved ? "checkmark.circle.fill" : "clock.fill")
+                                        .fontWeight(.semibold).foregroundStyle(.white).padding(.horizontal, 20).frame(height: 48)
+                                        .background(Color(hex: 0x1C1C20), in: Capsule())
+                                        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
                                 }
                             }
                             Spacer().frame(height: 16)
@@ -83,9 +83,8 @@ struct MovieDetailScreen: View {
             } else {
                 EmptyStateView("Not available.")
             }
-            Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white).padding(12).background(Color.black.opacity(0.4)).clipShape(Circle()) }
-                .padding(8)
         }
+        .brandBackground()
         .task {
             if let item {
                 saved = WatchLaterStore.contains(.movie, item.id)
@@ -93,5 +92,13 @@ struct MovieDetailScreen: View {
             }
             loading = false
         }
+    }
+
+    /// APK meta chip: dark capsule with a hairline rim.
+    private func metaChip(_ text: Text) -> some View {
+        text.font(.system(size: 14, weight: .semibold))
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .background(Color.white.opacity(0.04), in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 1))
     }
 }

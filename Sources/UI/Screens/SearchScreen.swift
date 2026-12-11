@@ -32,15 +32,34 @@ struct SearchScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white) }
-                SearchField(query: $query, hint: "Search everything").padding(.trailing, 8)
+            HStack(spacing: 10) {
+                Button(action: onBack) {
+                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 40, height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                // APK search bar: a capsule with a crimson rim on a red-tinted glass fill.
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                    TextField(tr("Search everything"), text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 16))
+                        .foregroundStyle(.white)
+                        .tint(.hotRed)
+                }
+                .padding(.horizontal, 18).frame(height: 50)
+                .background(
+                    LinearGradient(colors: [Color.hotRed.opacity(0.16), Color.white.opacity(0.05)], startPoint: .leading, endPoint: .trailing),
+                    in: Capsule()
+                )
+                .overlay(Capsule().stroke(Color.hotRed, lineWidth: 2))
             }
-            .padding(8)
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 6)
 
             let q = query.trimmingCharacters(in: .whitespaces)
             if q.isEmpty {
-                centered("Search across Live TV, Movies & Series")
+                emptyHint
             } else if live.isEmpty && movies.isEmpty && series.isEmpty {
                 centered("No results for \"\(q)\"")
             } else {
@@ -80,6 +99,35 @@ struct SearchScreen: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
         }
         .buttonStyle(.plain)
+    }
+
+    /// APK empty state: a glowing search icon, the hint and the three section chips.
+    private var emptyHint: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                Circle().fill(RadialGradient(colors: [Color.hotRed.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: 46))
+                    .frame(width: 92, height: 92)
+                Image(systemName: "magnifyingglass").font(.system(size: 34, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
+            }
+            Text(tr("Search across Live TV, Movies & Series")).font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                hintChip("play.tv.fill", tr("Live TV"))
+                hintChip("film.fill", tr("Movies"))
+                hintChip("film.stack.fill", tr("Series"))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func hintChip(_ icon: String, _ label: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.hotRed)
+            Text(label).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Color.white.opacity(0.05), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
     }
 
     private func centered(_ text: String) -> some View {
