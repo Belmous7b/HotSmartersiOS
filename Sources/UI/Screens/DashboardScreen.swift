@@ -14,6 +14,7 @@ struct DashboardContent: View {
     /// Unread notifications (red dot on the header bell) + opening them.
     var unread: Int = 0
     var onAlerts: () -> Void = {}
+    var onSupport: () -> Void = {}
 
     @EnvironmentObject var repo: ContentRepository
     @EnvironmentObject var activation: ActivationStore
@@ -227,6 +228,7 @@ struct DashboardContent: View {
                 .background(Color.white.opacity(0.10), in: Capsule())
             }
             .buttonStyle(.plain)
+            headerIcon("headphones", action: onSupport)
             Button(action: onAlerts) {
                 Image(systemName: "bell.fill").font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white).frame(width: 34, height: 34)
