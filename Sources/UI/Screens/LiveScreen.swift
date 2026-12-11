@@ -159,10 +159,10 @@ struct LiveScreen: View {
                     let w = g.size.width - 16
                     HStack(spacing: 10) {
                         if mode != .favorites {
-                            leftPane.frame(width: (w * 0.26).clamped(124, 200))
+                            leftPane.frame(width: (w * 0.22).clamped(118, 170))
                         }
-                        middlePane.frame(width: mode == .favorites ? (w * 0.46).clamped(220, 380)
-                                                                   : (w * 0.36).clamped(170, 280))
+                        middlePane.frame(width: mode == .favorites ? (w * 0.40).clamped(200, 320)
+                                                                   : (w * 0.30).clamped(158, 230))
                         // Preview + guide take all remaining width, so the video is bigger.
                         rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -241,10 +241,10 @@ struct LiveScreen: View {
         // never more than ~62% of the pane) and the EPG fills ALL the rest — so
         // there is never any empty black space under the guide.
         GeometryReader { geo in
-            let previewH = min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.70)
+            let previewH = min(geo.size.width * 9.0 / 16.0, geo.size.height * 0.55)
             VStack(spacing: 10) {
                 previewBox
-                    .frame(height: previewH)
+                    .frame(width: geo.size.width, height: previewH)
                 epgPanel
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -262,19 +262,29 @@ struct LiveScreen: View {
         ZStack(alignment: .bottom) {
             Color.black
             LivePlayerView(player: player)
-            HStack(spacing: 16) {
-                ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed) { toggleFav() }
-                ctrlButton("folder.badge.plus") { if cur != nil { showFavDialog = true } }
-                if isXtream, cur?.archive == true { ctrlButton("clock.arrow.circlepath") { loadCatchup() } }
-                if player.pipAvailable { ctrlButton("pip.enter") { player.startPiP() } }
-                ctrlButton("arrow.clockwise") { reloadPreview() }
-                ctrlButton("arrow.up.left.and.arrow.down.right") { fullscreen = true }
+            // The buttons shrink to fit the preview's width — they must never push
+            // the pane wider than the screen (that cut off the right side).
+            ViewThatFits(in: .horizontal) {
+                previewControls(spacing: 16, size: 44)
+                previewControls(spacing: 8, size: 38)
+                previewControls(spacing: 4, size: 32)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 8).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
+    private func previewControls(spacing: CGFloat, size: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            ctrlButton(curIsFav ? "heart.fill" : "heart", tint: .hotRed, size: size) { toggleFav() }
+            ctrlButton("folder.badge.plus", size: size) { if cur != nil { showFavDialog = true } }
+            if isXtream, cur?.archive == true { ctrlButton("clock.arrow.circlepath", size: size) { loadCatchup() } }
+            if player.pipAvailable { ctrlButton("pip.enter", size: size) { player.startPiP() } }
+            ctrlButton("arrow.clockwise", size: size) { reloadPreview() }
+            ctrlButton("arrow.up.left.and.arrow.down.right", size: size) { fullscreen = true }
+        }
     }
 
     private var epgPanel: some View {
@@ -294,12 +304,14 @@ struct LiveScreen: View {
                     .buttonStyle(.plain)
                 }
             }
-            if let c = cur { liveChannelCard(c) }
             if !epg.isEmpty {
                 let nowItem = epg.first { $0.nowPlaying }
-                ScrollView(showsIndicators: false) {
+                // The channel card scrolls WITH the guide, so on short phones the
+                // programmes still get the space and can be scrolled right here.
+                ScrollView(showsIndicators: true) {
                     // Tapping anywhere in the guide opens the full EPG popup.
                     VStack(alignment: .leading, spacing: 0) {
+                        if let c = cur { liveChannelCard(c).padding(.bottom, 10) }
                         if let n = nowItem { Button { showEpgDialog = true } label: { epgNowCard(n) }.buttonStyle(.plain) }
                         let upcoming = epg.filter { $0 != nowItem }
                         if !upcoming.isEmpty {
@@ -314,6 +326,7 @@ struct LiveScreen: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
+                if let c = cur { liveChannelCard(c) }
                 Text(!isXtream && repo.epgUrl == nil ? tr("No EPG source in this playlist.") : tr("No EPG data for this channel."))
                     .font(.footnote).foregroundStyle(Color.textSecondary)
                     .padding(.leading, 4)
@@ -795,10 +808,10 @@ struct LiveScreen: View {
         .buttonStyle(.plain)
     }
 
-    private func ctrlButton(_ system: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
+    private func ctrlButton(_ system: String, tint: Color = .white, size: CGFloat = 44, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: system).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
-                .frame(width: 44, height: 44)
+            Image(systemName: system).font(.system(size: size * 0.41, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: size, height: size)
                 .background(Color.black.opacity(0.55), in: Circle())
                 .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 1))
         }
