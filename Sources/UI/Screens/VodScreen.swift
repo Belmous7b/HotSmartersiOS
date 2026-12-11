@@ -150,7 +150,8 @@ struct VodScreen: View {
         // wider iPad — each category still a clearly separated framed card. Never
         // fewer than 4 so the iPhone layout is unchanged.
         return GeometryReader { geo in
-            let columnCount = max(4, Int(geo.size.width / 210))
+            // 3 columns on the narrow SE so the poster fan isn't squeezed.
+            let columnCount = max(geo.size.width < 600 ? 3 : 4, Int(geo.size.width / 210))
             let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: columnCount)
             ScrollView {
                 if !continueItems.isEmpty {

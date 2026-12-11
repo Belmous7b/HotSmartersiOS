@@ -46,6 +46,8 @@ struct RootView: View {
             ActivationGate {
                 RootNavigationView()
             }
+            // Publish the usable screen size so every screen fits SE → Pro Max.
+            .readsScreenSize()
         }
         // Re-sync with the panel each time the app comes back to the foreground, so
         // changes made on the panel (playlists added/removed) show up in the app.

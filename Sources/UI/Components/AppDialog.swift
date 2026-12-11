@@ -13,6 +13,7 @@ struct AppDialogCard<DialogBody: View>: View {
     var onDismissClick: (() -> Void)? = nil
     let onDismiss: () -> Void
     let content: () -> DialogBody
+    @Environment(\.screenSize) private var screen
 
     init(title: String, icon: String? = nil, confirmText: String? = nil,
          onConfirm: (() -> Void)? = nil, confirmEnabled: Bool = true,
@@ -44,7 +45,8 @@ struct AppDialogCard<DialogBody: View>: View {
                 VStack(alignment: .leading, spacing: 6) { content() }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 340)
+            // Leave room for the title + buttons on short phones (SE / mini).
+            .frame(maxHeight: (screen.height - 170).clamped(110, 340))
             .fixedSize(horizontal: false, vertical: true)
 
             if confirmText != nil || dismissText != nil {

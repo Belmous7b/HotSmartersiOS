@@ -15,6 +15,7 @@ struct DashboardContent: View {
     var unread: Int = 0
     var onAlerts: () -> Void = {}
     var onSupport: () -> Void = {}
+    @Environment(\.screenSize) private var screen
 
     @EnvironmentObject var repo: ContentRepository
     @EnvironmentObject var activation: ActivationStore
@@ -167,8 +168,9 @@ struct DashboardContent: View {
                 .padding(.bottom, 4)
                 Text(featured.map { splitTag($0.name).title } ?? "Welcome").font(.system(size: 24, weight: .black)).foregroundStyle(.white).lineLimit(2)
                 if let o = featuredInfo?.overview, !o.isEmpty {
-                    Text(o).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(3)
+                    Text(o).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(screen.isShort ? 2 : 3)
                         .padding(.top, 4)
+                        .layoutPriority(-1)   // the story gives way first when space is tight
                 }
                 if let item = featured {
                     Button { onOpenMovie(item) } label: {
@@ -179,7 +181,10 @@ struct DashboardContent: View {
                     .padding(.top, 10)
                 }
             }
-            .frame(maxWidth: 420, alignment: .leading)
+            // Never runs up under the header pill: the block lives below a reserved
+            // top band and trims its text to fit (SE / mini included).
+            .frame(maxWidth: 420, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.top, 56)
             .padding(.leading, 24).padding(.bottom, 16).padding(.trailing, 16)
 
             // Carousel position: short pills, the current one long + crimson (APK).
@@ -219,10 +224,13 @@ struct DashboardContent: View {
             Button(action: onSearch) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold))
-                    Text(tr("Search")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                    // Icon-only on narrow phones (SE) so the whole pill fits.
+                    if !screen.isNarrow {
+                        Text(tr("Search")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                    }
                 }
                 .foregroundStyle(.white)
-                .padding(.leading, 12).padding(.trailing, 14)
+                .padding(.leading, screen.isNarrow ? 10 : 12).padding(.trailing, screen.isNarrow ? 10 : 14)
                 .frame(height: 34)
                 .fixedSize()
                 .background(Color.white.opacity(0.10), in: Capsule())

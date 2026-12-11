@@ -153,16 +153,22 @@ struct LiveScreen: View {
             } else {
                 // Channels/Folders: categories | channel list | preview+guide.
                 // Favorites has no categories, so it's a single channel column + preview.
-                HStack(spacing: 10) {
-                    if mode != .favorites {
-                        leftPane.frame(width: 160)
+                // Column widths follow the screen so SE (narrow) and Pro Max (wide)
+                // both keep a usable preview.
+                GeometryReader { g in
+                    let w = g.size.width - 16
+                    HStack(spacing: 10) {
+                        if mode != .favorites {
+                            leftPane.frame(width: (w * 0.26).clamped(124, 200))
+                        }
+                        middlePane.frame(width: mode == .favorites ? (w * 0.46).clamped(220, 380)
+                                                                   : (w * 0.36).clamped(170, 280))
+                        // Preview + guide take all remaining width, so the video is bigger.
+                        rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    middlePane.frame(width: mode == .favorites ? 300 : 216)
-                    // Preview + guide take all remaining width, so the video is bigger.
-                    rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, 8).padding(.bottom, 8)
+                    .frame(width: g.size.width, height: g.size.height)
                 }
-                .padding(.horizontal, 8).padding(.bottom, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

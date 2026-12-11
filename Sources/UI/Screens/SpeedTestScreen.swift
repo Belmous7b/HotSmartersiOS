@@ -46,7 +46,7 @@ struct SpeedTestScreen: View {
                 .disabled(running)
                 Spacer()
             }
-            .padding(24)
+            .padding(.horizontal, 24).padding(.vertical, 8)
         }
         .brandBackground()
     }

@@ -10,6 +10,9 @@ struct MovieDetailScreen: View {
     @State private var info: TmdbInfo?
     @State private var loading = true
     @State private var saved = false
+    @Environment(\.screenSize) private var screen
+    /// Backdrop height: 260 on big phones, smaller on SE / mini so Play stays visible.
+    private var headerH: CGFloat { (screen.height * 0.62).clamped(170, 260) }
 
     private var item: VodItem? { repo.detailItem }
 
@@ -21,9 +24,9 @@ struct MovieDetailScreen: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ZStack(alignment: .bottom) {
                             RemoteImage(url: info?.backdrop ?? info?.poster ?? item.poster, contentMode: .fill, maxPixel: 1200) { Color.darkSurface2 }
-                                .frame(height: 260).frame(maxWidth: .infinity).clipped()
+                                .frame(height: headerH).frame(maxWidth: .infinity).clipped()
                             LinearGradient(colors: [.clear, .darkBg.opacity(0.35), .darkBg], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 260)
+                                .frame(height: headerH)
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             Text(item.name).font(.system(size: 28, weight: .heavy)).foregroundStyle(.white)

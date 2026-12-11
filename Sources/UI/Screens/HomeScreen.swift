@@ -8,6 +8,10 @@ struct HomeScreen: View {
     @EnvironmentObject var router: Router
     @EnvironmentObject var repo: ContentRepository
     @EnvironmentObject var activation: ActivationStore
+    @Environment(\.cameraOnLeft) private var cameraOnLeft
+    @Environment(\.layoutDirection) private var layoutDirection
+    /// Stretch content into the trailing inset only when the camera isn't on that side.
+    private var extendTrailing: Bool { layoutDirection == .rightToLeft ? !cameraOnLeft : cameraOnLeft }
     @State private var tab: MainTab
 
     @State private var showSupport = false
@@ -47,7 +51,9 @@ struct HomeScreen: View {
         // no-camera side in the normal hold (camera/notch on the left). The rail
         // stays on the leading side inside the safe area, so the camera never covers
         // the menu; only the right pane (preview + guide) grows to the screen edge.
-        .ignoresSafeArea(.container, edges: .trailing)
+        // Only when that side has no camera: held the other way round, the notch is
+        // on the right, so the content stays inside the safe area there.
+        .ignoresSafeArea(.container, edges: extendTrailing ? Edge.Set.trailing : Edge.Set())
         .brandBackground()
         .appDialog(isPresented: $showSupport) { SupportDialog(support: activation.current?.support ?? SupportInfo()) { showSupport = false } }
         .appDialog(isPresented: $showNotifs) { NotificationsDialog(items: notifications) { showNotifs = false } }
