@@ -81,7 +81,8 @@ struct HomeScreen: View {
                 },
                 onResume: resume,
                 unread: unread,
-                onAlerts: { showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0 }
+                onAlerts: { showNotifs = true; NotificationStore.markAllRead(notifications); unread = 0 },
+                onSupport: { showSupport = true }
             )
         case .live:
             LiveScreen(onFullscreenPlay: { url, title in router.push(.player(url: url, title: title, resumeId: "")) })
