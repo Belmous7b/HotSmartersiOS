@@ -32,7 +32,14 @@ enum HistoryStore {
     }
     private static func key(_ playlistId: String) -> String { "hsu_history_recent_\(playlistId)" }
 
-    static func recent() -> [HistoryItem] { read(key(ContentRepository.currentPlaylistId)) }
+    /// Newest first; a series shows only ONCE (its newest episode), like the APK.
+    static func recent() -> [HistoryItem] {
+        var seen = Set<String>()
+        return read(key(ContentRepository.currentPlaylistId)).filter { item in
+            guard item.kind == .series, !item.parentId.isEmpty else { return true }
+            return seen.insert(item.parentId).inserted
+        }
+    }
 
     static func record(_ item: HistoryItem) {
         if item.url.isEmpty { return }

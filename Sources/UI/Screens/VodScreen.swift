@@ -14,6 +14,15 @@ struct VodScreen: View {
     let categories: [Category]
     let unitLabel: String  // "movies" | "series"
     let onClick: (VodItem) -> Void
+    /// Continue Watching tap (resume on top of the title's page).
+    var onResume: (HistoryItem) -> Void = { _ in }
+
+    @State private var continueItems: [HistoryItem] = []
+
+    private func reloadContinue() {
+        let kind: MediaKind = unitLabel == "movies" ? .movie : .series
+        continueItems = HistoryStore.recent().filter { $0.kind == kind && $0.playlistId == ContentRepository.currentPlaylistId }
+    }
 
     @State private var query = ""
     @State private var openCat: Category?
@@ -71,7 +80,7 @@ struct VodScreen: View {
             } else if let cat = openCat {
                 let base = cat.id == allId ? items : items.filter { ($0.group?.nonBlank ?? UNCATEGORIZED) == cat.id }
                 let list = sortItems(base)
-                header("\(cat.name) (\(list.count))", back: { openCat = nil })
+                header("\(prettyCategory(cat.name)) (\(list.count))", back: { openCat = nil })
                 posterGrid(list)
             } else {
                 categoryGrid
@@ -81,7 +90,7 @@ struct VodScreen: View {
         .appDialog(item: $pendingCat) { cat in
             PinDialog(onDismiss: { pendingCat = nil }, onSuccess: { unlocked.insert(cat.id); openCat = cat; pendingCat = nil })
         }
-        .onAppear { if counts.isEmpty { rebuildIndexes() } }
+        .onAppear { if counts.isEmpty { rebuildIndexes() }; reloadContinue() }
         .onChange(of: items.count) { _ in rebuildIndexes() }
     }
 
@@ -136,6 +145,21 @@ struct VodScreen: View {
             let columnCount = max(4, Int(geo.size.width / 210))
             let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: columnCount)
             ScrollView {
+                if !continueItems.isEmpty {
+                    // APK: Continue Watching on top, a hairline, then "Categories".
+                    VStack(alignment: .leading, spacing: 0) {
+                        sectionHeader(tr("Continue Watching"))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 14) {
+                                ForEach(continueItems) { h in continuePoster(h) }
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                        }
+                        Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
+                            .padding(.horizontal, 14).padding(.top, 10)
+                        sectionHeader(tr("Categories"))
+                    }
+                }
                 LazyVGrid(columns: columns, spacing: 14) {
                     categoryCard("\(tr("All")) \(unit)", items.count, index: 0, catId: allId) {
                         openCat = Category(id: allId, name: "\(tr("All")) \(unit)")
@@ -167,8 +191,13 @@ struct VodScreen: View {
                 .frame(height: 104)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                Text(name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
-                    .padding(.top, 6)
+                // "MULTI - NETFLIX SERIES" → [MULTI] NETFLIX SERIES (APK).
+                let shown = DisplayTitle.of(prettyCategory(name))
+                HStack(spacing: 6) {
+                    if let tag = shown.tag { LangTagChip(tag: tag) }
+                    Text(shown.title).font(.system(size: 14, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                }
+                .padding(.top, 6)
                 Text("\(count) \(unit)")
                     .font(.system(size: 12, weight: .bold)).foregroundStyle(accent)
                     .padding(.horizontal, 8).padding(.vertical, 2)
@@ -180,6 +209,54 @@ struct VodScreen: View {
             .background(Color.darkSurface)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.07), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        HStack(spacing: 10) {
+            Capsule().fill(LinearGradient(colors: [Color.hotRedFocus, Color.hotRed], startPoint: .top, endPoint: .bottom))
+                .frame(width: 4, height: 20)
+            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+        }
+        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
+    }
+
+    /// APK `ContinuePoster`: poster with a progress bar, the title, then "59 min left".
+    private func continuePoster(_ h: HistoryItem) -> some View {
+        let progress = ResumeStore.progress(h.streamId)
+        let dur = ResumeStore.duration(h.streamId), pos = ResumeStore.position(h.streamId)
+        let leftMin: Int64 = (dur > 0 && pos > 0) ? max((dur - pos) / 60_000, 1) : 0
+        let left: String? = leftMin <= 0 ? nil : (leftMin >= 60 ? "\(leftMin / 60)h \(leftMin % 60)m \(tr("left"))" : "\(leftMin) \(tr("min left"))")
+        let shown = DisplayTitle.of(h.parentName.isEmpty ? h.name : h.parentName)
+        return Button { onResume(h) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                ZStack(alignment: .bottom) {
+                    RemoteImage(url: h.poster, contentMode: .fill, maxPixel: 200) {
+                        ZStack { Color.darkSurface2; Text(String(shown.title.prefix(1)).uppercased()).font(.title.bold()).foregroundStyle(.white) }
+                    }
+                    .frame(width: 118, height: 177).clipped()
+                    if progress > 0 {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.25))
+                                Capsule().fill(Color.hotRed).frame(width: g.size.width * progress)
+                            }
+                        }
+                        .frame(height: 4).padding(.horizontal, 8).padding(.bottom, 8)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if let tag = shown.tag { LangTagChip(tag: tag, size: 10).padding(6) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+                Text(shown.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.textSecondary)
+                    .lineLimit(1).frame(width: 118, alignment: .leading).padding(.top, 4)
+                if let left {
+                    Text(left).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.hotRed)
+                }
+            }
         }
         .buttonStyle(.plain)
     }

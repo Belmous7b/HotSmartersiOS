@@ -60,37 +60,43 @@ struct HomeScreen: View {
                 onAccount: { router.push(.account) },
                 onSettings: { router.push(.settings) },
                 onPlay: { url, title, resumeId in router.push(.player(url: url, title: title, resumeId: resumeId)) },
-                onOpenMovie: { item in repo.detailItem = item; router.push(.movieDetail) },
-                onResume: { h in
-                    let play = Route.player(url: h.url, title: h.name, resumeId: h.streamId)
-                    if h.kind == .movie {
-                        // Movie page underneath, player on top → Back lands on the movie.
-                        repo.detailItem = repo.movies.first { $0.id == h.streamId }
-                            ?? VodItem(id: h.streamId, name: h.name, poster: h.poster, group: h.group, url: h.url, type: .movie)
-                        router.push([.movieDetail, play])
-                    } else if !h.parentId.isEmpty {
-                        HistoryStore.currentSeries = (id: h.parentId, name: h.parentName, poster: h.poster)
-                        router.push([.series(id: h.parentId, title: h.parentName), play])
-                    } else {
-                        router.push(play)
-                    }
-                }
+                onOpenMovie: { item in
+                    if item.type == .series && item.url.isEmpty { router.push(.series(id: item.id, title: item.name)) }
+                    else { repo.detailItem = item; router.push(.movieDetail) }
+                },
+                onResume: resume
             )
         case .live:
             LiveScreen(onFullscreenPlay: { url, title in router.push(.player(url: url, title: title, resumeId: "")) })
         case .movies:
-            VodScreen(items: repo.movies, categories: repo.movieCategories, unitLabel: "movies") { item in
+            VodScreen(items: repo.movies, categories: repo.movieCategories, unitLabel: "movies", onClick: { item in
                 repo.detailItem = item; router.push(.movieDetail)
-            }
+            }, onResume: resume)
         case .series:
-            VodScreen(items: repo.series, categories: repo.seriesCategories, unitLabel: "series") { item in
+            VodScreen(items: repo.series, categories: repo.seriesCategories, unitLabel: "series", onClick: { item in
                 if !item.url.isEmpty {
                     HistoryStore.record(HistoryItem(kind: .series, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
                     router.push(.player(url: item.url, title: item.name, resumeId: item.id))
                 } else {
                     router.push(.series(id: item.id, title: item.name))
                 }
-            }
+            }, onResume: resume)
+        }
+    }
+
+    /// Continue Watching: open the title's page with the player on top, so Back from
+    /// the player lands on the movie / series page and playback resumes where it stopped.
+    private func resume(_ h: HistoryItem) {
+        let play = Route.player(url: h.url, title: h.name, resumeId: h.streamId)
+        if h.kind == .movie {
+            repo.detailItem = repo.movies.first { $0.id == h.streamId }
+                ?? VodItem(id: h.streamId, name: h.name, poster: h.poster, group: h.group, url: h.url, type: .movie)
+            router.push([.movieDetail, play])
+        } else if !h.parentId.isEmpty {
+            HistoryStore.currentSeries = (id: h.parentId, name: h.parentName, poster: h.poster)
+            router.push([.series(id: h.parentId, title: h.parentName), play])
+        } else {
+            router.push(play)
         }
     }
 

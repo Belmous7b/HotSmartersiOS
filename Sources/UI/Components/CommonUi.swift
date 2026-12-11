@@ -56,13 +56,16 @@ struct PosterCard: View {
                         .allowsHitTesting(false)
                 )
                 .overlay(alignment: .bottomLeading) {
-                    Text(item.name)
+                    Text(DisplayTitle.of(item.name).title)
                         .lineLimit(2)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 8)
                 }
                 .overlay(alignment: .topTrailing) { RatingBadge(rating: item.rating).padding(6) }
+                .overlay(alignment: .topLeading) {
+                    if let tag = DisplayTitle.of(item.name).tag { LangTagChip(tag: tag, size: 10).padding(6) }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

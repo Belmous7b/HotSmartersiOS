@@ -22,9 +22,36 @@ struct DashboardContent: View {
     @State private var slides: [(item: VodItem, info: TmdbInfo?)] = []
     @State private var slideIndex = 0
 
-    private var newVod: [VodItem] {
-        let withPoster = repo.movies.filter { !($0.poster ?? "").isEmpty }
-        return Array((withPoster.isEmpty ? repo.movies : withPoster).prefix(20))
+    /// "Latest added" (movies, no sports) and the hero pool (movies + series, no
+    /// sports) — built once per catalog change, never per frame (the row animates).
+    @State private var newVod: [VodItem] = []
+    @State private var heroPool: [VodItem] = []
+
+    private func rebuildLists() {
+        let sportsIds = Set((repo.movieCategories + repo.seriesCategories)
+            .filter { SportsFilter.isSportsCategory($0.name) }.map(\.id))
+        var groupCache: [String: Bool] = [:]
+        func ok(_ v: VodItem) -> Bool {
+            let g = v.group ?? ""
+            let sportsGroup: Bool
+            if let c = groupCache[g] { sportsGroup = c }
+            else { sportsGroup = sportsIds.contains(g) || SportsFilter.isSportsCategory(g); groupCache[g] = sportsGroup }  // M3U: group = name
+            return !sportsGroup && !SportsFilter.isSportsTitle(v.name)
+        }
+        // Stop as soon as we have enough — catalogs can hold 60k+ titles.
+        var latest: [VodItem] = []
+        for v in repo.movies where !(v.poster ?? "").isEmpty && ok(v) {
+            latest.append(v); if latest.count >= 40 { break }
+        }
+        if latest.isEmpty {
+            for v in repo.movies where ok(v) { latest.append(v); if latest.count >= 20 { break } }
+        }
+        var shows: [VodItem] = []
+        for v in repo.series where !(v.poster ?? "").isEmpty && ok(v) {
+            shows.append(v); if shows.count >= 40 { break }
+        }
+        newVod = Array(latest.prefix(20))
+        heroPool = (latest + shows).shuffled()
     }
 
     var body: some View {
@@ -33,6 +60,17 @@ struct DashboardContent: View {
                 hero
                 if !repo.isBuiltInDemo && (repo.demoLive || repo.demoMovies || repo.demoSeries) {
                     DemoBanner()
+                }
+                // APK order: Latest added first, Continue Watching under it.
+                section(tr("Latest added")) {
+                    if newVod.isEmpty {
+                        Text(tr("Connect a playlist to see movies.")).font(.footnote)
+                            .foregroundStyle(Color.textSecondary).padding(.leading, 16)
+                    } else {
+                        AutoSlideRow(items: newVod, itemWidth: 112, spacing: 12, height: 196) { item in
+                            newVodCard(item)
+                        }
+                    }
                 }
                 if !continueItems.isEmpty {
                     section(tr("Continue Watching")) {
@@ -46,19 +84,6 @@ struct DashboardContent: View {
                         }
                     }
                 }
-                section(tr("Latest added")) {
-                    if newVod.isEmpty {
-                        Text(tr("Connect a playlist to see movies.")).font(.footnote)
-                            .foregroundStyle(Color.textSecondary).padding(.leading, 16)
-                    } else {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                ForEach(newVod) { item in newVodCard(item) }
-                            }
-                            .padding(.horizontal, 16)
-                        }
-                    }
-                }
                 Spacer().frame(height: 16)
             }
         }
@@ -66,8 +91,11 @@ struct DashboardContent: View {
         // Transparent — the parent HomeScreen supplies the branded backdrop.
         .task {
             reloadContinue()
+            rebuildLists()
             await loadFeatured()
         }
+        .onChange(of: repo.movies.count) { _ in rebuildLists() }
+        .onChange(of: repo.movieCategories.count) { _ in rebuildLists() }
         .task(id: slides.count) {
             // Auto-advance the hero every 8 s while Home is visible.
             guard slides.count > 1 else { return }
@@ -90,12 +118,8 @@ struct DashboardContent: View {
 
     /// "EN - Title (2026)" → ("EN", "Title (2026)"): the language prefix becomes a chip.
     private func splitTag(_ name: String) -> (tag: String?, title: String) {
-        let parts = name.components(separatedBy: " - ")
-        if parts.count > 1, let first = parts.first?.trimmingCharacters(in: .whitespaces),
-           (2...3).contains(first.count), first == first.uppercased(), first.allSatisfy({ $0.isLetter }) {
-            return (first, parts.dropFirst().joined(separator: " - "))
-        }
-        return (nil, name)
+        let d = DisplayTitle.of(name)
+        return (d.tag, d.title)
     }
 
     private var hero: some View {
@@ -257,7 +281,7 @@ struct DashboardContent: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text(item.parentName.isEmpty ? item.name : item.parentName).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text(DisplayTitle.of(item.parentName.isEmpty ? item.name : item.parentName).title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                     .frame(width: item.kind == .live ? 210 : 100, alignment: .leading)
                 if !item.parentName.isEmpty {
                     Text(item.name).font(.system(size: 10)).foregroundStyle(Color.textSecondary).lineLimit(1)
@@ -276,8 +300,11 @@ struct DashboardContent: View {
                 }
                 .frame(width: 112, height: 168).clipped()
                 .overlay(alignment: .topTrailing) { RatingBadge(rating: item.rating).padding(5) }
+                .overlay(alignment: .topLeading) {
+                    if let tag = DisplayTitle.of(item.name).tag { LangTagChip(tag: tag, size: 10).padding(5) }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Text(item.name).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(1).frame(width: 112, alignment: .leading)
+                Text(DisplayTitle.of(item.name).title).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(1).frame(width: 112, alignment: .leading)
             }
         }
         .buttonStyle(.plain)
@@ -290,19 +317,19 @@ struct DashboardContent: View {
     }
 
     private func loadFeatured() async {
-        let candidates = newVod
+        let candidates = heroPool.isEmpty ? newVod : heroPool
         if candidates.isEmpty { featured = nil; featuredInfo = nil; slides = []; return }
         var picked: [(item: VodItem, info: TmdbInfo?)] = []
-        for c in candidates.shuffled().prefix(14) {
+        for c in candidates.prefix(24) {
             if picked.count >= 6 { break }
-            if let info = await TmdbClient.fetch(title: c.name, series: false),
+            if let info = await TmdbClient.fetch(title: c.name, series: c.type == .series),
                !(info.backdrop ?? "").isEmpty, !info.overview.isEmpty {
                 picked.append((item: c, info: Optional(info)))
                 if picked.count == 1 { featured = c; featuredInfo = info }   // show the first one right away
             }
         }
         if picked.isEmpty, let first = candidates.first {
-            let firstInfo: TmdbInfo? = await TmdbClient.fetch(title: first.name, series: false)
+            let firstInfo: TmdbInfo? = await TmdbClient.fetch(title: first.name, series: first.type == .series)
             picked = [(item: first, info: firstInfo)]
         }
         slides = picked
