@@ -100,8 +100,13 @@ workflows:
               app-store-connect certificates delete "$CID" || echo "  (could not delete $CID - revoke it manually in the Developer portal)"
             done
           done
+          # --strict-match-identifier: match the bundle id EXACTLY. Without it the
+          # tool matches by substring and also picks up a stray duplicate App ID
+          # (com.hotsmarters.player.P2BJVZHPUF.P2BJVZHPUF), then tries to create a
+          # same-named profile for both -> Apple 409 "duplicate profiles".
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
+            --strict-match-identifier \
             --certificate-key=@file:/tmp/cert_key.pem \
             --create
           keychain add-certificates
