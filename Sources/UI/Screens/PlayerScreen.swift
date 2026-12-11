@@ -227,7 +227,7 @@ struct PlayerScreen: View {
         let n = queue[qIndex]
         currentUrl = n.url; currentTitle = n.title; currentResume = n.id
         nearEnd = false
-        HistoryStore.record(HistoryItem(kind: .series, streamId: n.id, name: n.title, poster: nil, url: n.url, group: nil))
+        HistoryStore.record(HistoryStore.episode(id: n.id, title: n.title, url: n.url))
         player.load(url: n.url, resumeId: n.id)
         flashControls()
     }

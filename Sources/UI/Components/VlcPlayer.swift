@@ -22,6 +22,7 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
     var onProgress: (Int, Int) -> Void = { _, _ in }
 
     private var resumeId = ""
+    private var lastSavedMs = 0
     private var pendingSeekMs: Int = 0
 
     override init() {
@@ -44,6 +45,7 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
         media.addOption(":live-caching=1500")
         mediaPlayer.media = media
         pendingSeekMs = resumeId.isEmpty ? 0 : Int(ResumeStore.position(resumeId))
+        lastSavedMs = pendingSeekMs
         mediaPlayer.play()
     }
 
@@ -123,6 +125,17 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
             self.positionMs = Int(self.mediaPlayer.time.intValue)
             self.durationMs = Int(self.mediaPlayer.media?.length.intValue ?? 0)
             self.isPlaying = self.mediaPlayer.isPlaying
+            // Resume exactly where the user stopped: some streams only become
+            // seekable a moment after "playing", so keep trying until it lands.
+            if self.pendingSeekMs > 0 && self.mediaPlayer.isSeekable {
+                self.mediaPlayer.time = VLCTime(int: Int32(self.pendingSeekMs))
+                self.pendingSeekMs = 0
+            }
+            // Save progress every ~10 s so it survives the app being killed.
+            if !self.resumeId.isEmpty && self.pendingSeekMs == 0 && abs(self.positionMs - self.lastSavedMs) >= 10_000 {
+                self.lastSavedMs = self.positionMs
+                ResumeStore.save(self.resumeId, positionMs: Int64(self.positionMs), durationMs: Int64(self.durationMs))
+            }
             if self.durationMs > 0 { self.onProgress(self.positionMs, self.durationMs) }
         }
     }

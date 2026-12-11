@@ -34,6 +34,8 @@ final class Router: ObservableObject {
     }
 
     func push(_ route: Route) { path.append(route) }
+    /// Push several screens in one step (e.g. a title page with its player on top).
+    func push(_ routes: [Route]) { path.append(contentsOf: routes) }
     func pop() { if !path.isEmpty { path.removeLast() } }
     func popToRoot() { path.removeAll() }
 

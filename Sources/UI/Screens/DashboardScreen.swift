@@ -9,6 +9,8 @@ struct DashboardContent: View {
     let onSettings: () -> Void
     let onPlay: (String, String, String) -> Void
     let onOpenMovie: (VodItem) -> Void
+    /// Continue Watching tap: reopen the title's page and resume the player on top.
+    var onResume: (HistoryItem) -> Void = { _ in }
 
     @EnvironmentObject var repo: ContentRepository
     @EnvironmentObject var activation: ActivationStore
@@ -231,7 +233,7 @@ struct DashboardContent: View {
     }
 
     private func continueCard(_ item: HistoryItem, _ progress: Double) -> some View {
-        Button { onPlay(item.url, item.name, item.streamId) } label: {
+        Button { onResume(item) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 ZStack(alignment: .bottomLeading) {
                     RemoteImage(url: item.poster, contentMode: item.kind == .live ? .fit : .fill, maxPixel: 240) {
@@ -249,8 +251,12 @@ struct DashboardContent: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text(item.name).font(.caption2).foregroundStyle(.white).lineLimit(1)
+                Text(item.parentName.isEmpty ? item.name : item.parentName).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                     .frame(width: item.kind == .live ? 210 : 100, alignment: .leading)
+                if !item.parentName.isEmpty {
+                    Text(item.name).font(.system(size: 10)).foregroundStyle(Color.textSecondary).lineLimit(1)
+                        .frame(width: 100, alignment: .leading)
+                }
             }
         }
         .buttonStyle(.plain)
@@ -272,7 +278,8 @@ struct DashboardContent: View {
     }
 
     private func reloadContinue() {
-        let recent = HistoryStore.recent().filter { $0.playlistId == repo.currentId }
+        // Movies and series only — live channels don't belong in Continue Watching.
+        let recent = HistoryStore.recent().filter { $0.playlistId == repo.currentId && $0.kind != .live }
         continueItems = recent.map { ($0, ResumeStore.progress($0.streamId)) }
     }
 

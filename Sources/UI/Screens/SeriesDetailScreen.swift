@@ -194,6 +194,8 @@ struct SeriesDetailScreen: View {
     private func playFromQueue(_ ep: Episode) {
         let queue = allOrdered.map { ContentRepository.PlayItem(id: $0.id, title: $0.title, url: $0.url) }
         repo.setSeriesQueue(queue, index: allOrdered.firstIndex { $0.id == ep.id } ?? 0)
+        HistoryStore.currentSeries = (id: seriesId, name: title, poster: info?.poster)
+        HistoryStore.record(HistoryStore.episode(id: ep.id, title: ep.title, url: ep.url))
         onPlay(ep.url, ep.title, ep.id)
     }
 

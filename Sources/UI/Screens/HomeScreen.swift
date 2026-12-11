@@ -60,7 +60,21 @@ struct HomeScreen: View {
                 onAccount: { router.push(.account) },
                 onSettings: { router.push(.settings) },
                 onPlay: { url, title, resumeId in router.push(.player(url: url, title: title, resumeId: resumeId)) },
-                onOpenMovie: { item in repo.detailItem = item; router.push(.movieDetail) }
+                onOpenMovie: { item in repo.detailItem = item; router.push(.movieDetail) },
+                onResume: { h in
+                    let play = Route.player(url: h.url, title: h.name, resumeId: h.streamId)
+                    if h.kind == .movie {
+                        // Movie page underneath, player on top → Back lands on the movie.
+                        repo.detailItem = repo.movies.first { $0.id == h.streamId }
+                            ?? VodItem(id: h.streamId, name: h.name, poster: h.poster, group: h.group, url: h.url, type: .movie)
+                        router.push([.movieDetail, play])
+                    } else if !h.parentId.isEmpty {
+                        HistoryStore.currentSeries = (id: h.parentId, name: h.parentName, poster: h.poster)
+                        router.push([.series(id: h.parentId, title: h.parentName), play])
+                    } else {
+                        router.push(play)
+                    }
+                }
             )
         case .live:
             LiveScreen(onFullscreenPlay: { url, title in router.push(.player(url: url, title: title, resumeId: "")) })

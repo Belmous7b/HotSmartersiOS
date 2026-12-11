@@ -43,34 +43,55 @@ struct PlaylistsScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            // Size the square tiles responsively so ~5 fit across (matches Android).
-            let avail = max(geo.size.width - 48, 1)
-            let slot = min(max((avail - 18 * 4) / 5, 120), 200)
-            let tile = min(slot - 20, 128)
+            // Tiles are sized from BOTH width and height so the whole screen
+            // (top bar, title, cards, Edit/Delete chips, footer) fits a phone in
+            // landscape without anything overlapping.
+            let avail = max(geo.size.width - 32, 1)
+            let byHeight = geo.size.height - (manage ? 300 : 262)
+            let tile = min(max(byHeight, 76), 128)
+            let slot = tile + 28
             ZStack {
                 BrandBackground()
                 VStack(spacing: 0) {
-                    Spacer().frame(height: 8)
-                    BrandTitle(height: 50)
-                    Spacer().frame(height: 12)
-                    Text(tr("Select your playlist")).font(.title.bold()).foregroundStyle(.white)
-                    Spacer().frame(height: 4)
-                    Text(tr("Choose a playlist to start watching"))
-                        .font(.subheadline).foregroundStyle(Color.textSecondary)
-                    if let error {
-                        Spacer().frame(height: 10)
-                        Text(error).font(.footnote).foregroundStyle(Color.hotRed)
+                    // Top bar: icons left, flame centre, plan badge right (APK).
+                    ZStack {
+                        Image("logo").resizable().scaledToFit().frame(height: 40)
+                        HStack(alignment: .top) {
+                            topIconRow
+                            Spacer()
+                            SubscriptionBadge(activation: activation.current)
+                        }
                     }
-                    Spacer().frame(height: 20)
-                    cardRow(slot: slot, tile: tile, rowWidth: avail)
-                    Spacer(minLength: 0)
+                    .frame(height: 46)
+
+                    // Middle scrolls vertically as a fallback so nothing is ever cut off.
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            Text(tr("Select your playlist")).font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
+                            Spacer().frame(height: 2)
+                            Text(tr("Choose a playlist to start watching"))
+                                .font(.system(size: 13)).foregroundStyle(Color.textSecondary)
+                            if let error {
+                                Spacer().frame(height: 6)
+                                Text(error).font(.footnote).foregroundStyle(Color.hotRed)
+                            }
+                            Spacer().frame(height: 14)
+                            cardRow(slot: slot, tile: tile, rowWidth: avail)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+
+                    // Bottom bar: small device details far left, Manage on the right —
+                    // a real row (not overlays) so it can never cover the card buttons.
+                    HStack(alignment: .bottom) {
+                        footerCard
+                        Spacer(minLength: 12)
+                        manageButton
+                    }
+                    .padding(.top, 6)
                 }
-                .padding(.horizontal, 24).padding(.vertical, 14)
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
-            .overlay(alignment: .topTrailing) { SubscriptionBadge(activation: activation.current).padding(16) }
-            .overlay(alignment: .topLeading) { topIconRow.padding(14) }
-            .overlay(alignment: .bottomLeading) { footerCard.padding(16) }
-            .overlay(alignment: .bottomTrailing) { manageButton.padding(16) }
             .overlay { if let name = connecting { connectOverlay(name) } }
         }
         .appDialog(item: $pendingDelete) { p in deleteDialog(p) }
@@ -100,8 +121,34 @@ struct PlaylistsScreen: View {
         }
         .task {
             reload()
+            if await autoOpenOnLaunch() { return }
             await syncFromPanel()
         }
+    }
+
+    /// True only for the first time this screen appears after a cold launch — later
+    /// visits (switching playlist, Back) show the picker instead of reconnecting.
+    private static var freshLaunch = true
+
+    /// APK behaviour: on a fresh launch go straight into the LAST-USED playlist (or the
+    /// only one, on the very first run). Skipped when it has expired.
+    private func autoOpenOnLaunch() async -> Bool {
+        guard Self.freshLaunch else { return false }
+        Self.freshLaunch = false
+        let real = Prefs.playlists().filter { !$0.isDemo }
+        let lastId = Prefs.lastPlaylistId()
+        guard let target = real.first(where: { $0.id == lastId }) ?? (real.count == 1 ? real.first : nil),
+              !isExpired(target) else { return false }
+        connecting = target.name
+        let ok = await repo.connect(target)
+        connecting = nil
+        if ok {
+            Prefs.setLastPlaylistId(target.id)
+            onOpen()
+            return true
+        }
+        failed = target.name
+        return false
     }
 
     struct FailedBox: Identifiable { let id = UUID(); let name: String }
@@ -127,7 +174,7 @@ struct PlaylistsScreen: View {
     }
 
     private func addTile(slot: CGFloat, tile: CGFloat) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             Button(action: onAdd) {
                 ZStack {
                     // Frosted dark glass with a faint flame behind the plus (APK).
@@ -142,7 +189,7 @@ struct PlaylistsScreen: View {
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.hotRed.opacity(0.75), lineWidth: 2))
             }
             .buttonStyle(.plain)
-            Text(tr("Add Playlist")).font(.system(size: 18, weight: .bold)).foregroundStyle(Color.hotRed).lineLimit(1)
+            Text(tr("Add Playlist")).font(.system(size: 16, weight: .bold)).foregroundStyle(Color.hotRed).lineLimit(1)
         }
         .frame(width: slot)
     }
@@ -151,7 +198,7 @@ struct PlaylistsScreen: View {
         let demo = p.isDemo
         let letter = p.name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "•"
         let clickable = !manage || demo
-        return VStack(spacing: 12) {
+        return VStack(spacing: 5) {
             ZStack {
                 RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0x0E0E11))
                 RoundedRectangle(cornerRadius: 22, style: .continuous).fill(tileGradient(p))
@@ -177,9 +224,9 @@ struct PlaylistsScreen: View {
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .onTapGesture { if clickable { open(p) } }
 
-            Text(p.name).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+            Text(p.name).font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(1)
             Text(demo ? "DEMO" : p.type.rawValue.uppercased())
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(demo ? Color.hotRed : Color.textSecondary)
             expiryLabel(p, demo: demo)
 
@@ -193,7 +240,7 @@ struct PlaylistsScreen: View {
                         manageChip("trash", .hotRed) { pendingLockedDelete = p; lockPin = ""; lockErr = nil }
                     }
                 }
-                .padding(.top, 2)
+                .padding(.top, 4)
             }
         }
         .frame(width: slot)
@@ -240,8 +287,10 @@ struct PlaylistsScreen: View {
 
     private func manageChip(_ system: String, _ tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: system).font(.system(size: 15)).foregroundStyle(tint)
-                .frame(width: 38, height: 38).background(tint.opacity(0.16), in: Circle())
+            Image(systemName: system).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                .frame(width: 40, height: 40).background(tint.opacity(0.18), in: Circle())
+                .overlay(Circle().stroke(tint.opacity(0.45), lineWidth: 1))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
     }
@@ -263,8 +312,8 @@ struct PlaylistsScreen: View {
     private func topIcon(_ system: String, badge: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
-                Image(systemName: system).font(.system(size: 18)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+                Image(systemName: system).font(.system(size: 16)).foregroundStyle(.white)
+                    .frame(width: 38, height: 40)
                 if badge { Circle().fill(Color.hotRed).frame(width: 9, height: 9).offset(x: -5, y: 5) }
             }
         }
@@ -272,25 +321,26 @@ struct PlaylistsScreen: View {
     }
 
     private var footerCard: some View {
-        HStack(alignment: .top, spacing: 28) {
-            VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
                 footerLine("MAC", DeviceId.mac())
                 footerLine("KEY", DeviceId.key())
             }
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 footerLine("WEBSITE", website)
                 footerLine("VERSION", "v\(appVersion)")
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, 10).padding(.vertical, 6)
         .background(Color.darkSurface.opacity(0.55))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .allowsHitTesting(false)
     }
 
     private func footerLine(_ label: String, _ value: String) -> some View {
         HStack(spacing: 8) {
-            Text(label).font(.caption2).foregroundStyle(Color.textSecondary).frame(width: 66, alignment: .leading)
-            Text(value).font(.caption.bold()).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.system(size: 9, weight: .medium)).foregroundStyle(Color.textSecondary).frame(width: 46, alignment: .leading)
+            Text(value).font(.system(size: 10, weight: .bold)).foregroundStyle(.white).lineLimit(1).fixedSize()
         }
     }
 
@@ -301,10 +351,10 @@ struct PlaylistsScreen: View {
                 Text(manage ? tr("Done") : tr("Manage playlists"))
                     .font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(LinearGradient.brandCard)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Color(hex: 0x16161A).opacity(0.85))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.06), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.10), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -431,17 +481,18 @@ struct SubscriptionBadge: View {
         if let info = subscriptionInfo(activation) {
             let accent: Color = info.severity == 2 ? .hotRed : (info.severity == 1 ? Color(hex: 0xF1C40F) : Color.textSecondary)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Circle().fill(info.severity == 0 ? Color(hex: 0x2ECC71) : accent).frame(width: 8, height: 8)
-                    Text(info.title).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+                HStack(spacing: 6) {
+                    Circle().fill(info.severity == 0 ? Color(hex: 0x2ECC71) : accent).frame(width: 6, height: 6)
+                    Text(info.title).font(.system(size: 12, weight: .bold)).foregroundStyle(.white).lineLimit(1)
                 }
-                Text(info.subtitle).font(.caption.weight(.semibold)).foregroundStyle(accent).lineLimit(2)
+                Text(info.subtitle).font(.system(size: 10, weight: .semibold)).foregroundStyle(accent).lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: 260)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(LinearGradient.brandCard)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08), lineWidth: 1))
+            .frame(maxWidth: 200, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(Color(hex: 0x16161A).opacity(0.85))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.08), lineWidth: 1))
         }
     }
 

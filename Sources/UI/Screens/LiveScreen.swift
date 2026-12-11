@@ -700,9 +700,9 @@ struct LiveScreen: View {
     private func menuRow(_ name: String, _ selected: Bool, count: Int? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(name).font(.system(size: 14, weight: selected ? .bold : .regular))
-                    .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Long category names slide to show the full text (APK marquee).
+                MarqueeText(text: name, font: .system(size: 14, weight: selected ? .bold : .regular),
+                            color: selected ? Color.hotRed : .white)
                 if let n = count {
                     Text(n > 9999 ? "9999+" : "\(n)")
                         .font(.system(size: 11, weight: .bold).monospacedDigit())
@@ -771,8 +771,8 @@ struct LiveScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(selected ? Color.hotRed : Color.white.opacity(0.06), lineWidth: selected ? 1.5 : 1))
-                Text(row.name).font(.system(size: 14, weight: selected ? .bold : .regular))
-                    .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                MarqueeText(text: row.name, font: .system(size: 14, weight: selected ? .bold : .regular),
+                            color: selected ? Color.hotRed : .white)
                 metaBadges(tvgId: row.tvgId, archive: row.archive)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)

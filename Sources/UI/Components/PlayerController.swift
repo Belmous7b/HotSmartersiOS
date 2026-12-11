@@ -23,6 +23,9 @@ final class PlayerController: ObservableObject {
     var onProgress: (Int64, Int64) -> Void = { _, _ in }
 
     private var resumeId = ""
+    /// Resume position to apply once the item is ready (0 = none).
+    private var pendingSeekMs: Int64 = 0
+    private var lastSavedMs: Int64 = 0
     private var currentUrl = ""
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -94,11 +97,9 @@ final class PlayerController: ObservableObject {
         item.preferredForwardBufferDuration = 2
         player.replaceCurrentItem(with: item)
 
+        pendingSeekMs = resumeId.isEmpty ? 0 : ResumeStore.position(resumeId)
+        lastSavedMs = pendingSeekMs
         observe(item: item)
-        if !resumeId.isEmpty {
-            let pos = ResumeStore.position(resumeId)
-            if pos > 0 { player.seek(to: CMTime(value: pos, timescale: 1000)) }
-        }
         player.play()
         isPlaying = true
         lastResumeAt = Date()
@@ -110,6 +111,9 @@ final class PlayerController: ObservableObject {
         statusObserver = item.observe(\.status) { [weak self] item, _ in
             guard let self else { return }
             if item.status == .failed { Task { @MainActor in self.retry() } }
+            if item.status == .readyToPlay {
+                Task { @MainActor in self.applyPendingSeek() }
+            }
         }
 
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
@@ -131,7 +135,22 @@ final class PlayerController: ObservableObject {
                 self.isPlaying = self.player.timeControlStatus == .playing
                 if self.durationMs > 0 { self.onProgress(pos, self.durationMs) }
                 self.updateSubtitle(pos)
+                // Save progress every ~10 s so it survives the app being killed.
+                if !self.resumeId.isEmpty && self.pendingSeekMs == 0 && abs(pos - self.lastSavedMs) >= 10_000 {
+                    self.lastSavedMs = pos
+                    ResumeStore.save(self.resumeId, positionMs: pos, durationMs: self.durationMs)
+                }
             }
+        }
+    }
+
+    /// Jump to the saved position exactly (zero tolerance) once the item can seek.
+    private func applyPendingSeek() {
+        guard pendingSeekMs > 0 else { return }
+        let target = CMTime(value: pendingSeekMs, timescale: 1000)
+        pendingSeekMs = 0
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in self?.player.play() }
         }
     }
 

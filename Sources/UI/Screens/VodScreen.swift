@@ -91,16 +91,20 @@ struct VodScreen: View {
                 Button(action: back) {
                     // Full 44×44 hit area, directly below the search button but far
                     // enough from it that the two never get mixed up on tap.
-                    Image(systemName: "arrow.left").foregroundStyle(.white)
+                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
             }
-            Text(title).fontWeight(.bold).foregroundStyle(.white).padding(.leading, back == nil ? 4 : 0)
+            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                .padding(.leading, back == nil ? 4 : 0)
             Spacer()
             Menu {
                 ForEach(SortMode.allCases, id: \.self) { m in Button(m.rawValue) { sort = m } }
             } label: {
-                HStack(spacing: 4) { Image(systemName: "arrow.up.arrow.down"); Text(sort.rawValue).font(.caption) }
+                HStack(spacing: 6) {
+                    Image(systemName: "line.3.horizontal.decrease").font(.system(size: 15, weight: .semibold))
+                    Text(tr(sort.rawValue)).font(.system(size: 13, weight: .medium))
+                }
                     .foregroundStyle(Color.textSecondary)
                     .frame(height: 44).contentShape(Rectangle())
             }

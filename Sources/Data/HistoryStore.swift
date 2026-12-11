@@ -9,6 +9,10 @@ struct HistoryItem: Identifiable, Hashable {
     let url: String
     let group: String?
     var playlistId: String = ""
+    /// For an episode: its series id + name, so Continue Watching can reopen the
+    /// series page underneath the player.
+    var parentId: String = ""
+    var parentName: String = ""
 }
 
 /// Recently watched (Live / Movies / Series). Newest first, capped at MAX,
@@ -16,6 +20,16 @@ struct HistoryItem: Identifiable, Hashable {
 enum HistoryStore {
     private static let d = UserDefaults.standard
     private static let MAX = 20
+    /// The series whose episodes are playing now (set by the series page) so the
+    /// player's auto-next episodes are recorded with their parent too.
+    static var currentSeries: (id: String, name: String, poster: String?)?
+
+    /// An episode history entry tagged with the series currently playing.
+    static func episode(id: String, title: String, url: String) -> HistoryItem {
+        let s = currentSeries
+        return HistoryItem(kind: .series, streamId: id, name: title, poster: s?.poster, url: url, group: nil,
+                           parentId: s?.id ?? "", parentName: s?.name ?? "")
+    }
     private static func key(_ playlistId: String) -> String { "hsu_history_recent_\(playlistId)" }
 
     static func recent() -> [HistoryItem] { read(key(ContentRepository.currentPlaylistId)) }
@@ -44,7 +58,9 @@ enum HistoryStore {
                 poster: o.optString("poster").nonBlank,
                 url: o.optString("url"),
                 group: o.optString("group").nonBlank,
-                playlistId: o.optString("playlistId")
+                playlistId: o.optString("playlistId"),
+                parentId: o.optString("parentId"),
+                parentName: o.optString("parentName")
             )
         }
     }
@@ -52,7 +68,8 @@ enum HistoryStore {
     private static func serialize(_ items: [HistoryItem]) -> String {
         let arr = items.map { i in
             ["kind": i.kind.rawValue, "streamId": i.streamId, "name": i.name,
-             "poster": i.poster ?? "", "url": i.url, "group": i.group ?? "", "playlistId": i.playlistId]
+             "poster": i.poster ?? "", "url": i.url, "group": i.group ?? "", "playlistId": i.playlistId,
+             "parentId": i.parentId, "parentName": i.parentName]
         }
         return JSON.stringify(arr)
     }
