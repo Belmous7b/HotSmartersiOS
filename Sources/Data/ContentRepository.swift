@@ -126,17 +126,30 @@ final class ContentRepository: ObservableObject {
                 let parsed = M3uParser.parse(body)
                 loadFromM3u(parsed, label: playlist.name)
                 epgUrl = playlist.epgUrl.nonBlank ?? parsed.tvgUrl
-                // Reachable = connected. An empty-but-reachable line falls back to
-                // demo content below rather than failing outright.
+                // Reachable — but it only counts as connected if it has content
+                // (checked below).
                 ok = true
             }
         case .website:
             ok = false
         }
-        // Cache the REAL (possibly empty) data first, THEN fill empty sections
-        // with demo content for display only — so the cache never holds demo and
-        // the demo self-heals away the moment the provider adds real content.
-        if ok { saveSnapshot(playlist); applyDemoFallbackIfEmpty() }
+        // A line that answers but has NOTHING (dead / expired / error page) is a
+        // failure: the user stays on the Playlists screen and sees "Playlist not
+        // working" — never silently dropped into demo content.
+        if ok && live.isEmpty && movies.isEmpty && series.isEmpty { ok = false }
+        if ok {
+            saveSnapshot(playlist)
+            resetDemoFlags()
+        } else {
+            // Don't leave half-loaded / stale data behind: fall back to the last good
+            // copy of this playlist if there is one, otherwise nothing is loaded.
+            if let snap = ContentCache.load(playlist.id),
+               !(snap.live.isEmpty && snap.movies.isEmpty && snap.series.isEmpty) {
+                applySnapshot(snap, playlist)
+            } else {
+                clear()
+            }
+        }
         return ok
     }
 
@@ -239,32 +252,7 @@ final class ContentRepository: ObservableObject {
         sourceLabel = snap.sourceLabel.isEmpty ? playlist.name : snap.sourceLabel
         epgUrl = snap.epgUrl
         xtream = snap.isXtream ? buildXtreamClient(playlist) : nil
-        applyDemoFallbackIfEmpty()
-    }
-
-    /// If the connected line came back empty, fill it with built-in demo content so
-    /// the app is never a dead end (Part 2). Touches only the published arrays —
-    /// NEVER the on-disk cache — so the real (empty) data stays cached and the demo
-    /// disappears the moment the provider adds real content.
-    private func applyDemoFallbackIfEmpty() {
-        if live.isEmpty {
-            // No live at all → treat the whole line as a demo line (all sections).
-            live = DemoContent.live
-            liveCategories = DemoContent.liveCategories
-            movies = DemoContent.movies
-            movieCategories = DemoContent.movieCategories
-            series = DemoContent.series
-            seriesCategories = DemoContent.seriesCategories
-            demoLive = true; demoMovies = true; demoSeries = true
-            return
-        }
-        demoLive = false
-        if movies.isEmpty {
-            movies = DemoContent.movies; movieCategories = DemoContent.movieCategories; demoMovies = true
-        } else { demoMovies = false }
-        if series.isEmpty {
-            series = DemoContent.series; seriesCategories = DemoContent.seriesCategories; demoSeries = true
-        } else { demoSeries = false }
+        resetDemoFlags()
     }
 
     private func saveSnapshot(_ playlist: Playlist) {
