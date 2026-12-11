@@ -206,17 +206,7 @@ struct PlaylistsScreen: View {
         } else if p.isLocked {
             Text(tr("Protected")).font(.caption2.weight(.semibold)).foregroundStyle(Color.textSecondary)
         } else {
-            let e = ExpiryStore.get(p.id)
-            let now = Int64(Date().timeIntervalSince1970 * 1000)
-            let account = activation.current
-            let accountDate = account?.expiresAt.flatMap { $0.isEmpty ? nil : String($0.prefix(10)) }
-            let info: (text: String, expired: Bool) = {
-                if let e, e > 0 { return ("\(tr("Expires")): \(formatExpiry(e))", e < now) }
-                if e != nil { return (tr("Never expires"), false) }
-                if account?.plan == "lifetime" { return (tr("Never expires"), false) }
-                if let accountDate { return ("\(tr("Expires")): \(accountDate)", account?.status == "expired") }
-                return (tr("Never expires"), false)
-            }()
+            let info = expiryInfo(p)
             Text(info.text).font(.caption2.weight(.semibold))
                 .foregroundStyle(info.expired ? Color.hotRed : Color.textSecondary)
             if p.hosts().count > 1 {
@@ -224,6 +214,19 @@ struct PlaylistsScreen: View {
                     .font(.caption2).foregroundStyle(Color.textSecondary)
             }
         }
+    }
+
+    private func expiryInfo(_ p: Playlist) -> (text: String, expired: Bool) {
+        let e = ExpiryStore.get(p.id)
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let account = activation.current
+        let rawDate = account?.expiresAt ?? ""
+        let accountDate: String? = rawDate.isEmpty ? nil : String(rawDate.prefix(10))
+        if let e = e, e > 0 { return ("\(tr("Expires")): \(formatExpiry(e))", e < now) }
+        if e != nil { return (tr("Never expires"), false) }
+        if account?.plan == "lifetime" { return (tr("Never expires"), false) }
+        if let accountDate = accountDate { return ("\(tr("Expires")): \(accountDate)", account?.status == "expired") }
+        return (tr("Never expires"), false)
     }
 
     private func manageChip(_ system: String, _ tint: Color, action: @escaping () -> Void) -> some View {
