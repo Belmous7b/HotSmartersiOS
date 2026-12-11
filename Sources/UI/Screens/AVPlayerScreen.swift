@@ -18,6 +18,7 @@ struct AVPlayerScreen: View {
     @State private var qIndex = 0
     @State private var queue: [ContentRepository.PlayItem] = []
     @State private var isSeries = false
+    @State private var showEpisodes = false
     @State private var currentUrl: String
     @State private var currentTitle: String
     @State private var currentResume: String
@@ -67,6 +68,12 @@ struct AVPlayerScreen: View {
             if controlsVisible { controlsOverlay.transition(.opacity) }
 
             if nearEnd && hasNext { nextEpisodeButton }
+            if showEpisodes {
+                EpisodesPanel(queue: queue, currentIndex: qIndex,
+                              onPick: { i in withAnimation(.easeOut(duration: 0.2)) { showEpisodes = false }; play(at: i) },
+                              onClose: { withAnimation(.easeOut(duration: 0.2)) { showEpisodes = false } })
+                    .transition(.move(edge: .trailing))
+            }
         }
         .onAppear {
             let q = repo.playQueue
@@ -82,6 +89,7 @@ struct AVPlayerScreen: View {
         .onChange(of: player.positionMs) { pos in
             if !isScrubbing, player.durationMs > 0 { scrub = Double(pos) / Double(player.durationMs) }
         }
+        .task { await loadQueueIfNeeded() }
         .onDisappear { player.teardown() }
     }
 
@@ -110,6 +118,12 @@ struct AVPlayerScreen: View {
             Spacer()
             if player.pipSupported {
                 Button { player.startPiP() } label: { topIcon("pip.enter") }
+            }
+            if isSeries && queue.count > 1 {
+                Button {
+                    hideWork?.cancel()
+                    withAnimation(.easeOut(duration: 0.2)) { showEpisodes = true }
+                } label: { topIcon("rectangle.stack.fill") }
             }
             audioMenu
             subtitleMenu
@@ -242,14 +256,34 @@ struct AVPlayerScreen: View {
     }
 
     private func goNext() {
-        guard isSeries && qIndex < queue.count - 1 else { return }
-        qIndex += 1
-        let n = queue[qIndex]
+        guard hasNext else { return }
+        play(at: qIndex + 1)
+    }
+
+    /// Jump to any episode of the queue (Next button, auto-next, Episodes panel).
+    private func play(at i: Int) {
+        guard queue.indices.contains(i) else { return }
+        player.saveProgress()   // keep the spot in the episode we're leaving
+        qIndex = i
+        let n = queue[i]
         currentUrl = n.url; currentTitle = n.title; currentResume = n.id
         nearEnd = false
+        repo.setSeriesQueue(queue, index: i)
         HistoryStore.record(HistoryStore.episode(id: n.id, title: n.title, url: n.url))
         player.load(url: n.url, resumeId: n.id)
         flashControls()
+    }
+
+    /// Opened from Continue Watching (no queue from the series page): load the
+    /// series' episodes so the Episodes panel and auto-next still work.
+    private func loadQueueIfNeeded() async {
+        guard !isSeries, !resumeId.isEmpty, let s = HistoryStore.currentSeries else { return }
+        let eps = (await repo.xtream?.getEpisodes(seriesId: s.id) ?? [])
+            .sorted { ($0.season, $0.episodeNum) < ($1.season, $1.episodeNum) }
+        guard let idx = eps.firstIndex(where: { $0.id == resumeId }) else { return }
+        let q = eps.map { ContentRepository.PlayItem(id: $0.id, title: $0.title, url: $0.url, season: $0.season, episodeNum: $0.episodeNum) }
+        queue = q; qIndex = idx; isSeries = true
+        repo.setSeriesQueue(q, index: idx)
     }
 
     private func fetchSub(_ lang: String) {

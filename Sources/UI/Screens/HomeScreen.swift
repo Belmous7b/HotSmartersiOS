@@ -89,6 +89,7 @@ struct HomeScreen: View {
     private func resume(_ h: HistoryItem) {
         let play = Route.player(url: h.url, title: h.name, resumeId: h.streamId)
         if h.kind == .movie {
+            HistoryStore.currentSeries = nil
             repo.detailItem = repo.movies.first { $0.id == h.streamId }
                 ?? VodItem(id: h.streamId, name: h.name, poster: h.poster, group: h.group, url: h.url, type: .movie)
             router.push([.movieDetail, play])

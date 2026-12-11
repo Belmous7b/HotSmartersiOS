@@ -240,6 +240,11 @@ final class PlayerController: ObservableObject {
 
     // MARK: - Lifecycle
 
+    /// Store the current position now (used before jumping to another episode).
+    func saveProgress() {
+        if !resumeId.isEmpty { ResumeStore.save(resumeId, positionMs: positionMs, durationMs: durationMs) }
+    }
+
     func teardown() {
         if lastResumeAt != nil { accumulatedMs += Int64(Date().timeIntervalSince(lastResumeAt!) * 1000) }
         StatsStore.addWatchMs(accumulatedMs)

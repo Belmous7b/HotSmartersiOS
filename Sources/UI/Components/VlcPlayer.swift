@@ -89,6 +89,11 @@ final class VlcPlayerController: NSObject, ObservableObject, VLCMediaPlayerDeleg
         mediaPlayer.addPlaybackSlave(fileURL, type: .subtitle, enforce: true)
     }
 
+    /// Store the current position now (used before jumping to another episode).
+    func saveProgress() {
+        if !resumeId.isEmpty { ResumeStore.save(resumeId, positionMs: Int64(positionMs), durationMs: Int64(durationMs)) }
+    }
+
     func teardown() {
         if !resumeId.isEmpty {
             ResumeStore.save(resumeId, positionMs: Int64(positionMs), durationMs: Int64(durationMs))

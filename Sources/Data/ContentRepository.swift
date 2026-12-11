@@ -57,7 +57,12 @@ final class ContentRepository: ObservableObject {
     var isBuiltInDemo: Bool { current?.isDemo ?? false }
 
     // MARK: - Series play queue (powers the "next episode" prompt)
-    struct PlayItem { let id: String; let title: String; let url: String }
+    struct PlayItem {
+        let id: String; let title: String; let url: String
+        /// Season / episode numbers (0 = unknown) — power the player's Episodes panel.
+        var season: Int = 0
+        var episodeNum: Int = 0
+    }
     private(set) var playQueue: [PlayItem] = []
     private(set) var playIndex = 0
 
