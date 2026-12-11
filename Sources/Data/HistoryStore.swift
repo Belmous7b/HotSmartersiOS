@@ -51,6 +51,16 @@ enum HistoryStore {
         d.set(serialize(updated), forKey: key(pid))
     }
 
+    /// Remove a title from Continue Watching (a series: every episode of it).
+    static func remove(_ item: HistoryItem) {
+        let pid = item.playlistId.isEmpty ? ContentRepository.currentPlaylistId : item.playlistId
+        let kept = read(key(pid)).filter { h in
+            if !item.parentId.isEmpty && h.parentId == item.parentId { return false }
+            return !(h.kind == item.kind && h.streamId == item.streamId)
+        }
+        d.set(serialize(kept), forKey: key(pid))
+    }
+
     static func clear(_ playlistId: String = ContentRepository.currentPlaylistId) {
         d.removeObject(forKey: key(playlistId))
     }

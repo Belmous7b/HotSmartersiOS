@@ -74,6 +74,7 @@ struct PosterCard: View {
                 .scaleEffect(pressed ? 1.06 : 1)
         }
         .buttonStyle(.plain)
+        .vodContextMenu(item)
         .animation(.easeOut(duration: 0.12), value: pressed)
     }
 }
@@ -87,6 +88,51 @@ struct RatingBadge: View {
                 .font(.system(size: 11, weight: .bold))
                 .padding(.horizontal, 7).padding(.vertical, 3)
                 .background(Color.black.opacity(0.62), in: Capsule())
+        }
+    }
+}
+
+/// Long-press menu on a movie / series poster: Watch Later + Favorites.
+struct VodMenuItems: View {
+    let item: VodItem
+    private var kind: MediaKind { item.type == .series ? .series : .movie }
+
+    var body: some View {
+        let later = WatchLaterStore.contains(kind, item.id)
+        let favFolders = FavoritesStore.foldersContaining(kind, item.id)
+        Button {
+            _ = WatchLaterStore.toggle(WatchLaterItem(kind: kind, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
+            Haptics.success()
+        } label: {
+            Label(later ? tr("Remove from Watch Later") : tr("Watch Later"), systemImage: later ? "xmark.circle" : "clock")
+        }
+        Button {
+            if favFolders.isEmpty {
+                FavoritesStore.addTo(FavoritesStore.defaultFolderId,
+                                     FavItem(folderId: FavoritesStore.defaultFolderId, kind: kind, streamId: item.id,
+                                             name: item.name, poster: item.poster, url: item.url, group: item.group))
+            } else {
+                for f in favFolders { FavoritesStore.removeFrom(f, kind, item.id) }
+            }
+            Haptics.success()
+        } label: {
+            Label(favFolders.isEmpty ? tr("Add to Favorites") : tr("Remove from Favorites"),
+                  systemImage: favFolders.isEmpty ? "heart" : "heart.slash")
+        }
+    }
+}
+
+extension View {
+    func vodContextMenu(_ item: VodItem) -> some View { contextMenu { VodMenuItems(item: item) } }
+
+    /// Long-press "Remove from Continue Watching".
+    func continueContextMenu(_ item: HistoryItem, onRemoved: @escaping () -> Void) -> some View {
+        contextMenu {
+            Button(role: .destructive) {
+                HistoryStore.remove(item); Haptics.success(); onRemoved()
+            } label: {
+                Label(tr("Remove from Continue Watching"), systemImage: "trash")
+            }
         }
     }
 }

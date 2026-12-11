@@ -22,6 +22,10 @@ struct PlayerScreen: View {
     @State private var queue: [ContentRepository.PlayItem] = []
     @State private var isSeries = false
     @State private var showEpisodes = false
+    @State private var skipDir = 0          // -1 back, 1 forward, 0 none (double-tap bubble)
+    @State private var skipSecs = 0
+    @State private var skipWork: DispatchWorkItem?
+    @State private var askResumeMs: Int64?
 
     @State private var controlsVisible = true
     @State private var hideWork: DispatchWorkItem?
@@ -45,9 +49,7 @@ struct PlayerScreen: View {
 
             // Transparent tap-catcher ABOVE the video (VLC's view eats taps itself),
             // BELOW the control buttons — so taps toggle the controls reliably.
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { toggleControls() }
+            PlayerTapLayer(onSingle: { toggleControls() }, onDouble: { fwd in doubleSkip(fwd) })
                 .ignoresSafeArea()
 
             if player.isBuffering && !player.isPlaying {
@@ -55,6 +57,7 @@ struct PlayerScreen: View {
             }
 
             if controlsVisible { controlsOverlay.transition(.opacity) }
+            if skipDir != 0 { SkipFlash(forward: skipDir > 0, seconds: skipSecs) }
 
             if player.isError { errorToast }
 
@@ -77,6 +80,12 @@ struct PlayerScreen: View {
                               onClose: { withAnimation(.easeOut(duration: 0.2)) { showEpisodes = false } })
                     .transition(.move(edge: .trailing))
             }
+            if let ms = askResumeMs {
+                ResumePrompt(positionMs: ms,
+                             onResume: { askResumeMs = nil; player.load(url: currentUrl, resumeId: currentResume); flashControls() },
+                             onRestart: { askResumeMs = nil; ResumeStore.clear(currentResume)
+                                          player.load(url: currentUrl, resumeId: currentResume); flashControls() })
+            }
         }
         .onAppear {
             let q = repo.playQueue
@@ -86,14 +95,37 @@ struct PlayerScreen: View {
             isSeries = !q.isEmpty && q.indices.contains(idx) && q[idx].id == resumeId
             player.onEnded = { if Prefs.autoPlayNext() { goNext() } }
             player.onProgress = { pos, dur in nearEnd = hasNext && dur > 0 && pos >= dur - 120_000 }
-            player.load(url: currentUrl, resumeId: currentResume)
-            flashControls()
+            // Half-watched title opened from its page → ask Resume / Start over.
+            // Continue Watching (autoResume) and fresh titles start straight away.
+            let saved = currentResume.isEmpty ? 0 : ResumeStore.position(currentResume)
+            if saved > 0 && !PlayerLaunch.autoResume {
+                askResumeMs = saved
+            } else {
+                player.load(url: currentUrl, resumeId: currentResume)
+                flashControls()
+            }
+            PlayerLaunch.autoResume = false
+            NowPlaying.attach(
+                play: { player.resume() },
+                pause: { player.pause() },
+                toggle: { player.togglePlayPause() },
+                skip: { d in let secs = d; skipBy(secs) },
+                seekFraction: { f in player.seek(toFraction: f) },
+                durationMs: { Double(player.durationMs) })
+            NowPlaying.update(title: currentTitle, positionMs: 0, durationMs: 0, playing: true, force: true)
+        }
+        .onChange(of: player.isPlaying) { playing in
+            NowPlaying.update(title: currentTitle, positionMs: Double(player.positionMs), durationMs: Double(player.durationMs), playing: playing, force: true)
+        }
+        .onChange(of: currentTitle) { t in
+            NowPlaying.update(title: t, positionMs: 0, durationMs: 0, playing: true, force: true)
         }
         .onChange(of: player.positionMs) { pos in
             if !isScrubbing, player.durationMs > 0 { scrub = Double(pos) / Double(player.durationMs) }
+            NowPlaying.update(title: currentTitle, positionMs: Double(pos), durationMs: Double(player.durationMs), playing: player.isPlaying)
         }
         .task { await loadQueueIfNeeded() }
-        .onDisappear { player.teardown() }
+        .onDisappear { player.teardown(); NowPlaying.detach() }
     }
 
     // MARK: - Controls
@@ -221,6 +253,24 @@ struct PlayerScreen: View {
     }
 
     // MARK: - Behaviour
+
+    /// Double-tap on the left / right half: skip 10 s; repeated taps add up ("30 s").
+    private func doubleSkip(_ forward: Bool) {
+        let dir = forward ? 1 : -1
+        skipSecs = (skipDir == dir ? skipSecs : 0) + 10
+        withAnimation(.easeOut(duration: 0.15)) { skipDir = dir }
+        skipBy(forward ? 10 : -10)
+        Haptics.tap()
+        skipWork?.cancel()
+        let w = DispatchWorkItem { withAnimation(.easeOut(duration: 0.25)) { skipDir = 0 } }
+        skipWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: w)
+    }
+
+    private func skipBy(_ seconds: Double) {
+        let secs = Int(seconds)
+        player.skip(secs)
+    }
 
     private func toggleControls() {
         if controlsVisible { hideWork?.cancel(); withAnimation { controlsVisible = false } }

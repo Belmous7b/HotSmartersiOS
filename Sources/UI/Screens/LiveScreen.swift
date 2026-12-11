@@ -155,9 +155,9 @@ struct LiveScreen: View {
                 // Favorites has no categories, so it's a single channel column + preview.
                 HStack(spacing: 10) {
                     if mode != .favorites {
-                        leftPane.frame(width: 150)
+                        leftPane.frame(width: 160)
                     }
-                    middlePane.frame(width: mode == .favorites ? 300 : 206)
+                    middlePane.frame(width: mode == .favorites ? 300 : 216)
                     // Preview + guide take all remaining width, so the video is bigger.
                     rightPane.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -334,7 +334,7 @@ struct LiveScreen: View {
                     Circle().fill(Color.hotRed).frame(width: 7, height: 7)
                     Text("LIVE").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.hotRed)
                 }
-                Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(2)
                 if let g = c.group?.nonBlank {
                     let gName = repo.liveCategories.first { $0.id == g }?.name ?? g
                     Text(gName).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(1)
@@ -608,7 +608,8 @@ struct LiveScreen: View {
                 RemoteImage(url: ch.logo, contentMode: .fit, maxPixel: 90)
                     .frame(width: 42, height: 30)
                 Text(ch.name).font(.footnote).fontWeight(selected ? .bold : .regular)
-                    .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(1)
+                    .foregroundStyle(selected ? Color.hotRed : .white).lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 metaBadges(tvgId: ch.tvgId, archive: ch.archive)
             }
@@ -700,9 +701,12 @@ struct LiveScreen: View {
     private func menuRow(_ name: String, _ selected: Bool, count: Int? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                // Long category names slide to show the full text (APK marquee).
-                MarqueeText(text: name, font: .system(size: 14, weight: selected ? .bold : .regular),
-                            color: selected ? Color.hotRed : .white)
+                // Full name, wrapped onto up to 3 lines — no animation, nothing cut.
+                Text(name).font(.system(size: 13, weight: selected ? .bold : .medium))
+                    .foregroundStyle(selected ? Color.hotRed : .white)
+                    .lineLimit(3).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let n = count {
                     Text(n > 9999 ? "9999+" : "\(n)")
                         .font(.system(size: 11, weight: .bold).monospacedDigit())
@@ -711,7 +715,7 @@ struct LiveScreen: View {
                         .background(selected ? Color.hotRed : Color.white.opacity(0.08), in: Capsule())
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 12)
+            .padding(.horizontal, 10).padding(.vertical, 10)
             .background(selectedRowBackground(selected))
             .contentShape(Rectangle())
         }
@@ -771,8 +775,11 @@ struct LiveScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(selected ? Color.hotRed : Color.white.opacity(0.06), lineWidth: selected ? 1.5 : 1))
-                MarqueeText(text: row.name, font: .system(size: 14, weight: selected ? .bold : .regular),
-                            color: selected ? Color.hotRed : .white)
+                Text(row.name).font(.system(size: 13, weight: selected ? .bold : .medium))
+                    .foregroundStyle(selected ? Color.hotRed : .white)
+                    .lineLimit(3).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 metaBadges(tvgId: row.tvgId, archive: row.archive)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)

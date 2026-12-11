@@ -25,6 +25,9 @@ struct VodScreen: View {
     }
 
     @State private var query = ""
+    /// `query` after a short pause in typing — big catalogs (60k+) are only
+    /// filtered once the user stops, not on every letter.
+    @State private var debouncedQuery = ""
     @State private var openCat: Category?
     @State private var unlocked: Set<String> = []
     @State private var pendingCat: Category?
@@ -73,8 +76,8 @@ struct VodScreen: View {
                 SearchField(query: $query, hint: "\(tr("Search")) \(unit)").padding(.horizontal, 12).padding(.vertical, 4)
             }
 
-            if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                let results = sortItems(items.filter { $0.name.range(of: query, options: .caseInsensitive) != nil })
+            if !debouncedQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                let results = sortItems(items.filter { $0.name.range(of: debouncedQuery, options: .caseInsensitive) != nil })
                 header("\(tr("Results")) (\(results.count))", back: nil)
                 posterGrid(results)
             } else if let cat = openCat {
@@ -91,6 +94,11 @@ struct VodScreen: View {
             PinDialog(onDismiss: { pendingCat = nil }, onSuccess: { unlocked.insert(cat.id); openCat = cat; pendingCat = nil })
         }
         .onAppear { if counts.isEmpty { rebuildIndexes() }; reloadContinue() }
+        .task(id: query) {
+            if query.isEmpty { debouncedQuery = ""; return }
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            if !Task.isCancelled { debouncedQuery = query }
+        }
         .onChange(of: items.count) { _ in rebuildIndexes() }
     }
 
@@ -259,6 +267,7 @@ struct VodScreen: View {
             }
         }
         .buttonStyle(.plain)
+        .continueContextMenu(h) { reloadContinue() }
     }
 
     @ViewBuilder

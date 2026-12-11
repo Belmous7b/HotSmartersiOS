@@ -77,7 +77,7 @@ private struct RailButton: View {
 
     var body: some View {
         let tile = iconSize + 14
-        Button(action: action) {
+        Button(action: { Haptics.select(); action() }) {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
                     ZStack {

@@ -59,7 +59,7 @@ struct MovieDetailScreen: View {
                                     }
                                 }
                                 Button {
-                                    saved = WatchLaterStore.toggle(WatchLaterItem(kind: .movie, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
+                                    Haptics.success(); saved = WatchLaterStore.toggle(WatchLaterItem(kind: .movie, streamId: item.id, name: item.name, poster: item.poster, url: item.url, group: item.group))
                                 } label: {
                                     Label(saved ? tr("Saved") : tr("Watch Later"), systemImage: saved ? "checkmark.circle.fill" : "clock.fill")
                                         .fontWeight(.semibold).foregroundStyle(.white).padding(.horizontal, 20).frame(height: 48)

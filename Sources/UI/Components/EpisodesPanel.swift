@@ -38,7 +38,7 @@ struct EpisodesPanel: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(seasons, id: \.self) { s in
-                                Button { season = s } label: {
+                                Button { Haptics.select(); season = s } label: {
                                     Text(s <= 0 ? tr("All") : "S\(s)")
                                         .font(.system(size: 15, weight: season == s ? .bold : .medium))
                                         .foregroundStyle(season == s ? .white : Color.textSecondary)
@@ -73,7 +73,7 @@ struct EpisodesPanel: View {
 
     private func episodeRow(_ i: Int, _ ep: ContentRepository.PlayItem) -> some View {
         let current = i == currentIndex
-        return Button { onPick(i) } label: {
+        return Button { Haptics.tap(); onPick(i) } label: {
             HStack(spacing: 14) {
                 Text(ep.episodeNum > 0 ? "E\(ep.episodeNum)" : "\(i + 1)")
                     .font(.system(size: 15, weight: .bold))

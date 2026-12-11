@@ -105,7 +105,7 @@ struct SeriesDetailScreen: View {
                             .buttonStyle(.plain)
                         }
                         Button {
-                            saved = WatchLaterStore.toggle(WatchLaterItem(kind: .series, streamId: seriesId, name: title, poster: info?.poster, url: "", group: nil))
+                            Haptics.success(); saved = WatchLaterStore.toggle(WatchLaterItem(kind: .series, streamId: seriesId, name: title, poster: info?.poster, url: "", group: nil))
                         } label: {
                             actionPill(saved ? "checkmark.circle.fill" : "clock.fill", saved ? tr("Saved") : tr("Watch Later"))
                         }

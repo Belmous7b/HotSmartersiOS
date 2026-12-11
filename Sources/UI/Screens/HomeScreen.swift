@@ -88,6 +88,7 @@ struct HomeScreen: View {
     /// the player lands on the movie / series page and playback resumes where it stopped.
     private func resume(_ h: HistoryItem) {
         let play = Route.player(url: h.url, title: h.name, resumeId: h.streamId)
+        PlayerLaunch.autoResume = true   // straight back to the exact spot, no prompt
         if h.kind == .movie {
             HistoryStore.currentSeries = nil
             repo.detailItem = repo.movies.first { $0.id == h.streamId }

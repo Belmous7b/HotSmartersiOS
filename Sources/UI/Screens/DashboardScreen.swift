@@ -290,6 +290,7 @@ struct DashboardContent: View {
             }
         }
         .buttonStyle(.plain)
+        .continueContextMenu(item) { reloadContinue() }
     }
 
     private func newVodCard(_ item: VodItem) -> some View {
@@ -308,6 +309,7 @@ struct DashboardContent: View {
             }
         }
         .buttonStyle(.plain)
+        .vodContextMenu(item)
     }
 
     private func reloadContinue() {

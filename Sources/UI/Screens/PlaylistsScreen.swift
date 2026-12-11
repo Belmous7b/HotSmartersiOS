@@ -438,6 +438,7 @@ struct PlaylistsScreen: View {
     }
 
     private func open(_ p: Playlist) {
+        Haptics.tap()
         Task {
             error = nil; connecting = p.name
             // If it looks expired, forget it and reconnect from scratch so we
