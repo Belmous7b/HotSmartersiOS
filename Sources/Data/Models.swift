@@ -22,6 +22,9 @@ struct VodItem: Identifiable, Codable, Hashable {
     /// direct play url; blank for Xtream series (needs episode lookup)
     let url: String
     let type: VodType
+    /// 0-10 provider rating (Xtream). Optional so older cached data still decodes;
+    /// nil / 0 = unknown, no badge.
+    var rating: Double? = nil
 }
 
 struct Episode: Identifiable, Codable, Hashable {

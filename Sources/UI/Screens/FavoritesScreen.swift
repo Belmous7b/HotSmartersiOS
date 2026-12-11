@@ -11,9 +11,13 @@ struct FavoritesScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white) }
-                Text("Favorites").font(.headline).foregroundStyle(.white)
+            HStack(spacing: 14) {
+                Button(action: onBack) {
+                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 40, height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Text(tr("Favorites")).font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
                 Spacer()
                 if selected != FavoritesStore.defaultFolderId {
                     Button {
@@ -35,7 +39,7 @@ struct FavoritesScreen: View {
             }
 
             if items.isEmpty {
-                Text("No favorites in this folder yet.").foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ApkEmptyState(icon: "heart.fill", title: tr("No favorites in this folder yet."))
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {

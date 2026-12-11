@@ -58,10 +58,11 @@ struct PosterCard: View {
                 .overlay(alignment: .bottomLeading) {
                     Text(item.name)
                         .lineLimit(2)
-                        .font(.caption)
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 6).padding(.vertical, 6)
+                        .padding(.horizontal, 8).padding(.vertical, 8)
                 }
+                .overlay(alignment: .topTrailing) { RatingBadge(rating: item.rating).padding(6) }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -71,6 +72,19 @@ struct PosterCard: View {
         }
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.12), value: pressed)
+    }
+}
+
+/// APK poster rating badge: "★ 6.3" on a dark pill, top-right. Hidden when unknown.
+struct RatingBadge: View {
+    let rating: Double?
+    var body: some View {
+        if let r = rating, r > 0 {
+            (Text("★ ").foregroundColor(Color(hex: 0xF1C40F)) + Text(String(format: "%.1f", r)).foregroundColor(Color(hex: 0xF1C40F)))
+                .font(.system(size: 11, weight: .bold))
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(Color.black.opacity(0.62), in: Capsule())
+        }
     }
 }
 

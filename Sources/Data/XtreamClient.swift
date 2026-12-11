@@ -81,7 +81,8 @@ final class XtreamClient {
                 poster: o.optString("stream_icon").nonBlank,
                 group: o.optString("category_id"),
                 url: "\(host)/movie/\(username.urlEncoded)/\(password.urlEncoded)/\(id).\(ext)",
-                type: .movie
+                type: .movie,
+                rating: XtreamClient.parseRating(o)
             )
         }
     }
@@ -95,7 +96,8 @@ final class XtreamClient {
                 poster: o.optString("cover").nonBlank,
                 group: o.optString("category_id"),
                 url: "",
-                type: .series
+                type: .series,
+                rating: XtreamClient.parseRating(o)
             )
         }
     }
@@ -227,6 +229,14 @@ final class XtreamClient {
             return String(s[start..<end])
         }
         return s
+    }
+
+    /// A 0-10 rating from an Xtream VOD/series object: "rating" (0-10) or, failing
+    /// that, "rating_5based" scaled up. nil when nothing usable (mirrors the APK).
+    static func parseRating(_ o: [String: Any]) -> Double? {
+        if let r = Double(o.optString("rating").trimmingCharacters(in: .whitespaces)), r > 0 { return min(r, 10) }
+        if let r = Double(o.optString("rating_5based").trimmingCharacters(in: .whitespaces)), r > 0 { return min(r * 2, 10) }
+        return nil
     }
 
     private func parseArray<T>(_ body: String, _ map: ([String: Any]) -> T) -> [T] {

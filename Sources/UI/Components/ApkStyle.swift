@@ -67,6 +67,34 @@ struct ApkValuePill: View {
     }
 }
 
+/// APK empty state: a dark disc with a crimson rim and glow holding a solid red
+/// icon, then a bold title and a softer hint.
+struct ApkEmptyState: View {
+    let icon: String
+    let title: String
+    var subtitle: String = ""
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle().fill(RadialGradient(colors: [Color.hotRed.opacity(0.28), .clear], center: .center, startRadius: 30, endRadius: 80))
+                    .frame(width: 160, height: 160)
+                Circle().fill(Color(hex: 0x1C1A1E))
+                    .frame(width: 96, height: 96)
+                    .overlay(Circle().stroke(Color.hotRed.opacity(0.45), lineWidth: 1.5))
+                Image(systemName: icon).font(.system(size: 34, weight: .bold)).foregroundStyle(Color.hotRed)
+            }
+            .frame(height: 120)
+            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).padding(.top, 10)
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.system(size: 14)).foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center).padding(.horizontal, 32)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 extension View {
     /// APK card surface: translucent dark fill, large radius, hairline rim.
     func apkCard(cornerRadius: CGFloat = 18) -> some View {

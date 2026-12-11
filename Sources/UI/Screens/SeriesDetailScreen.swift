@@ -24,48 +24,16 @@ struct SeriesDetailScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white).padding(8) }
-                Spacer()
+        // APK layout: info column on the left (art, title, chips, story, actions,
+        // cast) and the episode cards in their own scrolling column on the right.
+        GeometryReader { geo in
+            HStack(alignment: .top, spacing: 16) {
+                infoColumn
+                    .frame(width: max(geo.size.width * 0.40, 300))
+                episodesColumn
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let img = info?.backdrop ?? info?.poster {
-                        RemoteImage(url: img, contentMode: .fill, maxPixel: 1200) { Color.darkSurface2 }
-                            .aspectRatio(16.0/9.0, contentMode: .fill).frame(maxWidth: .infinity).frame(height: 200).clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    Text(title).font(.title2.bold()).foregroundStyle(.white)
-                    HStack {
-                        if let y = info?.year, !y.isEmpty { Text(y).foregroundStyle(Color.textSecondary) }
-                        if let r = info?.rating, r > 0 { Text("★ \(String(format: "%.1f", r))").fontWeight(.bold).foregroundStyle(Color.hotOrange) }
-                    }
-                    if let o = info?.overview, !o.isEmpty { Text(o).font(.footnote).foregroundStyle(.white).lineLimit(8) }
-
-                    if let cast = info?.cast, !cast.isEmpty { CastStrip(cast: cast) }
-
-                    if !seasons.isEmpty {
-                        Menu {
-                            ForEach(seasons, id: \.self) { s in Button(seasonLabel(s)) { season = s } }
-                        } label: {
-                            HStack { Text(seasonLabel(selected)).fontWeight(.bold).foregroundStyle(.white); Image(systemName: "chevron.down").foregroundStyle(.white) }
-                                .padding(.horizontal, 14).padding(.vertical, 10)
-                                .background(LinearGradient.brandCard).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                    }
-
-                    Button {
-                        saved = WatchLaterStore.toggle(WatchLaterItem(kind: .series, streamId: seriesId, name: title, poster: info?.poster, url: "", group: nil))
-                    } label: {
-                        Label(saved ? "  Saved" : "  Watch Later", systemImage: saved ? "checkmark" : "clock")
-                            .foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).overlay(Capsule().stroke(Color.white, lineWidth: 1))
-                    }
-
-                    episodesPane
-                }
-                .padding(.horizontal, 16).padding(.bottom, 20)
-            }
+            .padding(.horizontal, 16)
         }
         .brandBackground()
         .task {
@@ -76,37 +44,149 @@ struct SeriesDetailScreen: View {
         }
     }
 
+    private var infoColumn: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                Button(action: onBack) {
+                    Image(systemName: "arrow.left").font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white).frame(width: 40, height: 40, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Color.clear
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .overlay(
+                        RemoteImage(url: info?.backdrop ?? info?.poster, contentMode: .fill, maxPixel: 900) {
+                            ZStack { Color.darkSurface2; Image(systemName: "film.stack").font(.largeTitle).foregroundStyle(Color.textSecondary.opacity(0.4)) }
+                        }
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+
+                Text(title).font(.system(size: 22, weight: .heavy)).foregroundStyle(.white).lineLimit(3)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if let r = info?.rating, r > 0 {
+                            chip(Text("★ \(String(format: "%.1f", r))").foregroundColor(Color(hex: 0x22C58B)))
+                        }
+                        if let y = info?.year, !y.isEmpty { chip(Text(y).foregroundColor(Color.textSecondary)) }
+                        if !seasons.isEmpty {
+                            chip(Text("\(seasons.count) \(seasons.count == 1 ? tr("Season") : tr("Seasons"))").foregroundColor(.white), strong: true)
+                        }
+                        ForEach((info?.genres ?? []).prefix(3), id: \.self) { g in chip(Text(g).foregroundColor(.white)) }
+                    }
+                }
+
+                if let o = info?.overview, !o.isEmpty {
+                    Text(o).font(.system(size: 14)).foregroundStyle(.white.opacity(0.92)).lineLimit(6)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        if !seasons.isEmpty {
+                            Menu {
+                                ForEach(seasons, id: \.self) { s in Button(seasonLabel(s)) { season = s } }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Text(seasonLabel(selected)).font(.system(size: 15, weight: .bold))
+                                    Image(systemName: "arrowtriangle.down.fill").font(.system(size: 10))
+                                }
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 18).frame(height: 44)
+                                .background(Color(hex: 0x1C1C20), in: Capsule())
+                                .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
+                            }
+                        }
+                        if let key = info?.trailerKey {
+                            Button { SupportLinks.open("https://www.youtube.com/watch?v=\(key)") } label: {
+                                actionPill("film", tr("Trailer"))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button {
+                            saved = WatchLaterStore.toggle(WatchLaterItem(kind: .series, streamId: seriesId, name: title, poster: info?.poster, url: "", group: nil))
+                        } label: {
+                            actionPill(saved ? "checkmark.circle.fill" : "clock.fill", saved ? tr("Saved") : tr("Watch Later"))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if let cast = info?.cast, !cast.isEmpty {
+                    Text(tr("Cast")).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).padding(.top, 6)
+                    CastStrip(cast: cast)
+                }
+            }
+            .padding(.bottom, 20)
+        }
+    }
+
     @ViewBuilder
-    private var episodesPane: some View {
+    private var episodesColumn: some View {
         if episodes == nil {
-            ProgressView().tint(.hotRed).frame(maxWidth: .infinity).padding()
+            ProgressView().tint(.hotRed).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if (episodes ?? []).isEmpty {
-            Text("No episodes found.").foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity).padding()
+            Text(tr("No episodes found.")).foregroundStyle(Color.textSecondary).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            VStack(spacing: 8) {
-                ForEach(epsForSeason) { ep in episodeRow(ep) }
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 12) {
+                    ForEach(epsForSeason) { ep in episodeRow(ep) }
+                }
+                .padding(.top, 12).padding(.bottom, 20)
             }
         }
     }
 
+    private func chip(_ text: Text, strong: Bool = false) -> some View {
+        text.font(.system(size: 13, weight: strong ? .bold : .semibold))
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .background(Color.white.opacity(0.04), in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(strong ? 0.6 : 0.16), lineWidth: strong ? 1.5 : 1))
+    }
+
+    private func actionPill(_ icon: String, _ label: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 15, weight: .semibold))
+            Text(label).font(.system(size: 15, weight: .bold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18).frame(height: 44)
+        .background(Color(hex: 0x1C1C20), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
+    }
+
+    /// APK episode card: 16:9 still with an "E1" badge, then the episode title.
     private func episodeRow(_ ep: Episode) -> some View {
         Button { playFromQueue(ep) } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    RemoteImage(url: ep.cover.nonBlank, contentMode: .fill, maxPixel: 160) {
+            HStack(spacing: 16) {
+                ZStack(alignment: .topLeading) {
+                    RemoteImage(url: ep.cover.nonBlank ?? info?.backdrop, contentMode: .fill, maxPixel: 260) {
                         ZStack { Color.darkSurface2; Image(systemName: "play.fill").foregroundStyle(Color.hotRed) }
                     }
+                    .frame(width: 150, height: 84).clipped()
+                    if ep.episodeNum > 0 {
+                        Text("E\(ep.episodeNum)").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Color.black.opacity(0.65), in: Capsule())
+                            .padding(6)
+                    }
                 }
-                .frame(width: 92, height: 52).clipped().clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(ep.episodeNum > 0 ? "E\(ep.episodeNum)  \(ep.title)" : ep.title).fontWeight(.bold).foregroundStyle(.white).lineLimit(1)
-                    if !ep.plot.isEmpty { Text(ep.plot).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2) }
+                    Text(ep.title).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(2)
+                    if !ep.plot.isEmpty {
+                        Text(ep.plot).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(2)
+                    }
                 }
-                Spacer()
-                Image(systemName: "play.fill").foregroundStyle(Color.hotRed)
+                Spacer(minLength: 0)
             }
             .padding(10)
-            .background(LinearGradient.brandCard).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(hex: 0x16161A).opacity(0.72))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.07), lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

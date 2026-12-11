@@ -9,22 +9,11 @@ struct WatchLaterScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white) }
-                Text(tr("Watch Later")).font(.headline).foregroundStyle(.white)
-                Spacer()
-            }
-            .padding()
+            ApkTopBar(title: tr("Watch Later"), onBack: onBack)
 
             if items.isEmpty {
-                VStack(spacing: 4) {
-                    Image(systemName: "clock").font(.system(size: 56)).foregroundStyle(Color.textSecondary)
-                    Text(tr("Nothing saved yet.")).fontWeight(.bold).foregroundStyle(.white).padding(.top, 12)
-                    Text(tr("Open any movie or series and tap Watch Later to save it here."))
-                        .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ApkEmptyState(icon: "clock.fill", title: tr("Nothing saved yet."),
+                              subtitle: tr("Open any movie or series and tap Watch Later to save it here."))
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
@@ -53,9 +42,13 @@ struct WatchLaterScreen: View {
                 Button {
                     WatchLaterStore.remove(item.kind, item.streamId)
                     items = WatchLaterStore.items()
-                } label: { Image(systemName: "trash").foregroundStyle(Color.textSecondary) }
+                } label: {
+                    Image(systemName: "trash").foregroundStyle(Color.textSecondary)
+                        .frame(width: 40, height: 40).contentShape(Rectangle())
+                }
             }
-            .padding(8)
+            .padding(10)
+            .apkCard(cornerRadius: 16)
         }
         .buttonStyle(.plain)
     }

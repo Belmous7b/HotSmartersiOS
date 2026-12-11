@@ -16,6 +16,9 @@ struct DashboardContent: View {
     @State private var continueItems: [(item: HistoryItem, progress: Double)] = []
     @State private var featured: VodItem?
     @State private var featuredInfo: TmdbInfo?
+    /// Hero carousel (APK): up to 6 featured titles that rotate automatically.
+    @State private var slides: [(item: VodItem, info: TmdbInfo?)] = []
+    @State private var slideIndex = 0
 
     private var newVod: [VodItem] {
         let withPoster = repo.movies.filter { !($0.poster ?? "").isEmpty }
@@ -63,6 +66,34 @@ struct DashboardContent: View {
             reloadContinue()
             await loadFeatured()
         }
+        .task(id: slides.count) {
+            // Auto-advance the hero every 8 s while Home is visible.
+            guard slides.count > 1 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if Task.isCancelled { break }
+                showSlide((slideIndex + 1) % slides.count)
+            }
+        }
+    }
+
+    private func showSlide(_ i: Int) {
+        guard slides.indices.contains(i) else { return }
+        withAnimation(.easeInOut(duration: 0.6)) {
+            slideIndex = i
+            featured = slides[i].item
+            featuredInfo = slides[i].info
+        }
+    }
+
+    /// "EN - Title (2026)" → ("EN", "Title (2026)"): the language prefix becomes a chip.
+    private func splitTag(_ name: String) -> (tag: String?, title: String) {
+        let parts = name.components(separatedBy: " - ")
+        if parts.count > 1, let first = parts.first?.trimmingCharacters(in: .whitespaces),
+           (2...3).contains(first.count), first == first.uppercased(), first.allSatisfy({ $0.isLetter }) {
+            return (first, parts.dropFirst().joined(separator: " - "))
+        }
+        return (nil, name)
     }
 
     private var hero: some View {
@@ -70,6 +101,8 @@ struct DashboardContent: View {
             let bg = featuredInfo?.backdrop ?? featuredInfo?.poster ?? featured?.poster
             RemoteImage(url: bg, contentMode: .fill, maxPixel: 1400) { LinearGradient.brandPanel }
                 .frame(height: 236).frame(maxWidth: .infinity).clipped()
+                .id(bg ?? "")
+                .transition(.opacity)
             LinearGradient(colors: [.clear, .darkBg], startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.darkBg.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
 
@@ -85,6 +118,11 @@ struct DashboardContent: View {
             VStack(alignment: .leading, spacing: 4) {
                 // Meta as small glass chips: ★ rating · year · genres (APK order/style).
                 HStack(spacing: 8) {
+                    if let tag = splitTag(featured?.name ?? "").tag {
+                        Text(tag).font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.hotRed.opacity(0.85), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
                     if let r = featuredInfo?.rating, r > 0 {
                         heroChip("★ \(String(format: "%.1f", r))", Color(hex: 0xF1C40F))
                     }
@@ -97,7 +135,7 @@ struct DashboardContent: View {
                     }
                 }
                 .padding(.bottom, 4)
-                Text(featured?.name ?? "Welcome").font(.system(size: 24, weight: .black)).foregroundStyle(.white).lineLimit(2)
+                Text(featured.map { splitTag($0.name).title } ?? "Welcome").font(.system(size: 24, weight: .black)).foregroundStyle(.white).lineLimit(2)
                 if let o = featuredInfo?.overview, !o.isEmpty {
                     Text(o).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(3)
                         .padding(.top, 4)
@@ -113,6 +151,19 @@ struct DashboardContent: View {
             }
             .frame(maxWidth: 420, alignment: .leading)
             .padding(.leading, 24).padding(.bottom, 16).padding(.trailing, 16)
+
+            // Carousel position: short pills, the current one long + crimson (APK).
+            if slides.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(slides.indices, id: \.self) { i in
+                        Capsule().fill(i == slideIndex ? Color.hotRed : Color.white.opacity(0.32))
+                            .frame(width: i == slideIndex ? 26 : 6, height: 4)
+                            .onTapGesture { showSlide(i) }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .padding(.trailing, 20).padding(.bottom, 22)
+            }
         }
         .frame(height: 236)
     }
@@ -211,9 +262,10 @@ struct DashboardContent: View {
                 RemoteImage(url: item.poster, contentMode: .fill, maxPixel: 180) {
                     ZStack { Color.darkSurface2; Text(String(item.name.prefix(1)).uppercased()).foregroundStyle(.white) }
                 }
-                .frame(width: 110, height: 166).clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text(item.name).font(.caption2).foregroundStyle(.white).lineLimit(1).frame(width: 110, alignment: .leading)
+                .frame(width: 112, height: 168).clipped()
+                .overlay(alignment: .topTrailing) { RatingBadge(rating: item.rating).padding(5) }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                Text(item.name).font(.system(size: 12)).foregroundStyle(Color.textSecondary).lineLimit(1).frame(width: 112, alignment: .leading)
             }
         }
         .buttonStyle(.plain)
@@ -226,15 +278,24 @@ struct DashboardContent: View {
 
     private func loadFeatured() async {
         let candidates = newVod
-        if candidates.isEmpty { featured = nil; featuredInfo = nil; return }
-        for c in candidates.shuffled().prefix(12) {
+        if candidates.isEmpty { featured = nil; featuredInfo = nil; slides = []; return }
+        var picked: [(item: VodItem, info: TmdbInfo?)] = []
+        for c in candidates.shuffled().prefix(14) {
+            if picked.count >= 6 { break }
             if let info = await TmdbClient.fetch(title: c.name, series: false),
                !(info.backdrop ?? "").isEmpty, !info.overview.isEmpty {
-                featured = c; featuredInfo = info; return
+                picked.append((item: c, info: Optional(info)))
+                if picked.count == 1 { featured = c; featuredInfo = info }   // show the first one right away
             }
         }
-        featured = candidates.first
-        if let first = candidates.first { featuredInfo = await TmdbClient.fetch(title: first.name, series: false) }
+        if picked.isEmpty, let first = candidates.first {
+            let firstInfo: TmdbInfo? = await TmdbClient.fetch(title: first.name, series: false)
+            picked = [(item: first, info: firstInfo)]
+        }
+        slides = picked
+        slideIndex = 0
+        featured = picked.first?.item
+        featuredInfo = picked.first?.info
     }
 
     private func refreshAll() async {

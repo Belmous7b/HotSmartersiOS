@@ -55,13 +55,18 @@ struct AddPlaylistScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let onBack {
-                        Button(action: onBack) { Image(systemName: "arrow.left").foregroundStyle(.white).padding(8) }
+                        Button(action: onBack) {
+                            Image(systemName: "arrow.left").font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(.white).frame(width: 40, height: 40, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    Spacer().frame(height: 8)
-                    BrandTitle()
-                    Spacer().frame(height: 4)
-                    Text(headerTitle).font(.title3).foregroundStyle(Color.textSecondary)
-                    Spacer().frame(height: 24)
+                    Spacer().frame(height: 6)
+                    // APK header: the flame logo, then the page title underneath.
+                    Image("logo").resizable().scaledToFit().frame(width: 48, height: 48)
+                    Spacer().frame(height: 6)
+                    Text(tr(headerTitle)).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.textSecondary)
+                    Spacer().frame(height: 20)
 
                     if tab != 0 {
                         field("Playlist name", text: $name)
@@ -69,10 +74,11 @@ struct AddPlaylistScreen: View {
                     }
 
                     if !locked {
-                        Picker("", selection: $tab) {
-                            ForEach(0..<tabs.count, id: \.self) { i in Text(tabs[i]).tag(i) }
+                        // APK tabs: three equal tiles; the active one is crimson-tinted
+                        // with a red rim and a short red underline under its label.
+                        HStack(spacing: 12) {
+                            ForEach(0..<tabs.count, id: \.self) { i in tabTile(i) }
                         }
-                        .pickerStyle(.segmented)
                         .onChange(of: tab) { _ in error = nil }
                         Spacer().frame(height: 18)
                     }
@@ -85,12 +91,19 @@ struct AddPlaylistScreen: View {
                     }
 
                     Button { primaryTapped() } label: {
-                        Text(buttonLabel).fontWeight(.bold).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Color.hotRed)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .glow()
+                        HStack(spacing: 10) {
+                            if tab == 0 && editId == nil && !connecting {
+                                Image(systemName: "icloud.and.arrow.down.fill").font(.system(size: 18, weight: .semibold))
+                            }
+                            Text(tr(buttonLabel)).font(.system(size: 18, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(Color.hotRed)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .glow()
                     }
+                    .buttonStyle(.plain)
                     .disabled(connecting)
                 }
                 .padding(24)
@@ -119,8 +132,8 @@ struct AddPlaylistScreen: View {
         switch tab {
         case 0:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Upload your playlist from our website, then come back and tap \"Load my playlist\".")
-                    .font(.subheadline).foregroundStyle(Color.textSecondary)
+                Text(tr("Upload your playlist from our website, then come back and tap \"Load my playlist\"."))
+                    .font(.system(size: 15)).foregroundStyle(Color.textSecondary)
                 // Two columns: the copy fields on the left, the QR in the space to
                 // their right (instead of stacked below).
                 HStack(alignment: .center, spacing: 20) {
@@ -132,12 +145,18 @@ struct AddPlaylistScreen: View {
                     .frame(maxWidth: .infinity)
                     if !website.isEmpty {
                         VStack(spacing: 10) {
-                            QrCode(data: qrUrl, size: 150)
-                            Text("Scan to open & manage on the website")
-                                .font(.caption).foregroundStyle(Color.textSecondary)
-                                .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            QrCode(data: qrUrl, size: 140)
+                                .padding(10)
+                                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            VStack(spacing: 1) {
+                                Text(tr("Scan to open & manage")).font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                                Text(tr("on the website")).font(.system(size: 12)).foregroundStyle(Color.textSecondary)
+                            }
+                            .multilineTextAlignment(.center)
                         }
-                        .frame(width: 180)
+                        .padding(14)
+                        .frame(width: 200)
+                        .apkCard(cornerRadius: 22)
                     }
                 }
             }
@@ -159,15 +178,15 @@ struct AddPlaylistScreen: View {
     private func field(_ label: String, text: Binding<String>) -> some View {
         TextField("", text: text, prompt: Text(label).foregroundColor(Color.textSecondary))
             .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .foregroundStyle(.white).padding(14)
-            .background(Color.darkSurface).clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.dividerColor, lineWidth: 1))
+            .foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 54)
+            .background(Color(hex: 0x1A1A1E).opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
     private func secureField(_ label: String, text: Binding<String>) -> some View {
         SecureField("", text: text, prompt: Text(label).foregroundColor(Color.textSecondary))
-            .foregroundStyle(.white).padding(14)
-            .background(Color.darkSurface).clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.dividerColor, lineWidth: 1))
+            .foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 54)
+            .background(Color(hex: 0x1A1A1E).opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
     private func copyField(_ label: String, _ value: String) -> some View {
         Button {
@@ -177,15 +196,39 @@ struct AddPlaylistScreen: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.caption).foregroundStyle(Color.textSecondary)
-                    Text(value).fontWeight(.bold).foregroundStyle(.white)
+                    Text(tr(label)).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.textSecondary)
+                    Text(value).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer()
-                Image(systemName: "doc.on.doc").foregroundStyle(Color.textSecondary)
+                Image(systemName: "doc.on.doc").font(.system(size: 18)).foregroundStyle(.white.opacity(0.85))
             }
-            .padding(14).frame(maxWidth: .infinity)
-            .background(LinearGradient.brandCard)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
+            .background(Color(hex: 0x1A1A1E).opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tabTile(_ i: Int) -> some View {
+        let on = tab == i
+        return Button { tab = i } label: {
+            VStack(spacing: 5) {
+                Text(tr(tabs[i])).font(.system(size: 15, weight: on ? .bold : .medium))
+                    .foregroundStyle(on ? Color.white : Color.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Capsule().fill(on ? Color.hotRed : Color.clear).frame(width: 26, height: 3)
+            }
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(on ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x4A0A14), Color(hex: 0x24070C)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                             : AnyShapeStyle(Color(hex: 0x1A1A1E).opacity(0.85)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(on ? Color.hotRed : Color.white.opacity(0.10), lineWidth: on ? 2 : 1)
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
